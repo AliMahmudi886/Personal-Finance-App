@@ -19,3 +19,13 @@ Rehearse on synthetic data and then on an authorized, protected read-only backup
 3. Verify that failure before cutover leaves the source usable. Test restoration and reconcile the restored totals. Define how writes made after cutover would be recovered before calling rollback ready.
 
 This preparation does not choose a currency, authorize rounding existing entries, or schedule a cutover.
+
+## Synthetic rehearsal results
+
+The offline rehearsal takes a SQLite snapshot and an explicit scale, then creates a new database with integer columns suffixed by _minor. The app still reads the legacy schema. Use the rehearsal only with disposable fixtures. Run:
+
+    python -m unittest discover -s tests -p test_minor_unit_rehearsal.py -v
+
+At scale 2, expenses 0.10 plus 0.20 minus a 0.05 refund produce exactly 25 minor units. The next month totals 0, and a separate account totals 101. Fixtures also exercise income, both goal amounts, and recurring expenses. Restoration into a fresh file matches the complete logical dump of the source and passes SQLite integrity checks. Fractional minor units and out-of-range amounts abort without leaving a destination; the backup remains usable.
+
+Conversion uses the decimal rendering of each stored REAL value. Digits already lost to REAL storage are unrecoverable from the snapshot alone. Before rollout, resolve currency metadata and aggregate bounds, add app support for the migrated schema, and validate backup and cutover against an authorized staging copy.

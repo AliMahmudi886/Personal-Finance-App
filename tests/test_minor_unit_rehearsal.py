@@ -1,0 +1,129 @@
+import os
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+from minor_unit_rehearsal import migrate_backup, restore_backup
+from models import init_db
+
+
+class MinorUnitRehearsalTest(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.source = Path(folder) / "synthetic ledger.sqlite"
+        self.backup = Path(folder) / "backup.sqlite"
+        self.target = Path(folder) / "minor.sqlite"
+        with patch.dict(os.environ, FINANCE_DB_PATH=str(self.source)):
+            init_db()
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.executemany(
+                "INSERT INTO users (id, username, password) VALUES (?, ?, 'placeholder')",
+                [(1, "first"), (2, "second")],
+            )
+            db.executemany(
+                "INSERT INTO expenses (user_id, category, amount, date) VALUES (?, 'test', ?, ?)",
+                [
+                    (1, "0.10", "2026-01-01"),
+                    (1, "0.20", "2026-01-02"),
+                    (1, "-0.05", "2026-01-03"),
+                    (1, "0", "2026-02-01"),
+                    (2, "1.01", "2026-01-01"),
+                ],
+            )
+            db.execute(
+                "INSERT INTO income (user_id, source, amount, date) "
+                "VALUES (1, 'test', 12.34, '2026-01-01')"
+            )
+            db.execute(
+                "INSERT INTO goals (user_id, goal, target_amount, current_amount) "
+                "VALUES (1, 'test', 9.99, 0.01)"
+            )
+            db.execute(
+                "INSERT INTO recurring_expenses (user_id, category, amount, frequency, next_due_date) "
+                "VALUES (1, 'test', 2.05, 'monthly', '2026-01-01')"
+            )
+
+    def test_exact_totals_and_restore_original_snapshot(self):
+        original_bytes = self.source.read_bytes()
+        restore_backup(self.source, self.backup)
+        backup_bytes = self.backup.read_bytes()
+        migrate_backup(self.backup, self.target, scale=2)
+        with closing(sqlite3.connect(self.target)) as db:
+            self.assertEqual(
+                db.execute(
+                    "SELECT user_id, substr(date, 1, 7), SUM(amount_minor), "
+                    "typeof(SUM(amount_minor)) FROM expenses GROUP BY 1, 2 ORDER BY 1, 2"
+                ).fetchall(),
+                [
+                    (1, "2026-01", 25, "integer"),
+                    (1, "2026-02", 0, "integer"),
+                    (2, "2026-01", 101, "integer"),
+                ],
+            )
+            self.assertEqual(
+                db.execute("SELECT amount_minor FROM income").fetchone(), (1234,)
+            )
+            self.assertEqual(
+                db.execute(
+                    "SELECT target_amount_minor, current_amount_minor FROM goals"
+                ).fetchone(),
+                (999, 1),
+            )
+            self.assertEqual(
+                db.execute("SELECT amount_minor FROM recurring_expenses").fetchone(),
+                (205,),
+            )
+            self.assertEqual(
+                db.execute("SELECT scale FROM monetary_metadata").fetchone(), (2,)
+            )
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertIn(
+                "expenses_user_date_idx",
+                {row[1] for row in db.execute("PRAGMA index_list(expenses)")},
+            )
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("UPDATE expenses SET amount_minor = 0.5")
+        self.assertEqual(self.source.read_bytes(), original_bytes)
+        self.assertEqual(self.backup.read_bytes(), backup_bytes)
+
+        restored = self.target.with_name("restored.sqlite")
+        restore_backup(self.backup, restored)
+        with (
+            closing(sqlite3.connect(self.source)) as original,
+            closing(sqlite3.connect(restored)) as recovered,
+        ):
+            self.assertEqual(list(original.iterdump()), list(recovered.iterdump()))
+            self.assertEqual(
+                recovered.execute("PRAGMA integrity_check").fetchall(), [("ok",)]
+            )
+        with self.assertRaises(FileExistsError):
+            restore_backup(self.backup, self.source)
+        self.assertEqual(self.source.read_bytes(), original_bytes)
+
+    def test_failed_migration_preserves_backup_and_allows_restore(self):
+        for value, error in [
+            ("0.001", "requires rounding"),
+            ("1e18", "integer bounds"),
+        ]:
+            with self.subTest(value=value):
+                with closing(sqlite3.connect(self.source)) as db, db:
+                    db.execute("UPDATE recurring_expenses SET amount = ?", (value,))
+                restore_backup(self.source, self.backup)
+                before = self.backup.read_bytes()
+                with self.assertRaisesRegex(ValueError, f"recurring_expenses.*{error}"):
+                    migrate_backup(self.backup, self.target, scale=2)
+                self.assertFalse(self.target.exists())
+                self.assertEqual(self.backup.read_bytes(), before)
+                restore_backup(self.backup, self.target)
+                with closing(sqlite3.connect(self.target)) as restored:
+                    self.assertEqual(
+                        restored.execute(
+                            "SELECT amount FROM recurring_expenses"
+                        ).fetchone(),
+                        (float(value),),
+                    )
+                self.backup.unlink()
+                self.target.unlink()
