@@ -1,11 +1,11 @@
 {% extends "entry_form.html" %}
 {% from "finance_macros.html" import field with context %}
-{% set heading = "Add income" %}
+{% set heading = "Edit income" if entry else "Add income" %}
 {% set description = "Record money received so it appears in your cash flow." %}
 {% set submit_label = "Save income" %}
 {% set cancel_endpoint = "view_income" %}
 {% block fields %}
-    {{ field('source', 'Source', maxlength=100) }}
-    {{ field('amount', 'Amount', 'number') }}
-    {{ field('date', 'Date', 'date', today) }}
+    {{ field('source', 'Source', value=entry[0] if entry else '', maxlength=100) }}
+    {{ field('amount', 'Amount', 'number', entry[1] if entry else '') }}
+    {{ field('date', 'Date', 'date', entry[2] if entry else today) }}
 {% endblock %}

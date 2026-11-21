@@ -1,6 +1,9 @@
 import os
 import sqlite3
 from contextlib import closing
+from decimal import Decimal
+
+from minor_unit_rehearsal import to_minor_units
 
 
 # Create a new SQLite database connection
@@ -10,9 +13,44 @@ def create_connection():
     return conn
 
 
+class LedgerAmounts:
+    def __init__(self, connection):
+        has_metadata = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'monetary_metadata'"
+        ).fetchone()
+        self.integer = bool(has_metadata)
+        if self.integer:
+            metadata = connection.execute(
+                "SELECT scale FROM monetary_metadata WHERE id = 1"
+            ).fetchone()
+            if metadata != (2,):
+                raise ValueError("The app requires a two-decimal minor-unit ledger")
+
+    def column(self, name="amount"):
+        return f"{name}_minor" if self.integer else name
+
+    def encode(self, value):
+        return to_minor_units(value, 2) if self.integer else value
+
+    def decode(self, value):
+        return Decimal(value).scaleb(-2) if self.integer else value
+
+    def rows(self, records, *positions):
+        for record in records:
+            yield tuple(
+                self.decode(value) if index in positions else value
+                for index, value in enumerate(record)
+            )
+
+    def first(self, cursor, *positions):
+        return next(self.rows(cursor, *positions), None)
+
+
 # Initialize the database
 def init_db():
     with closing(create_connection()) as conn, conn:
+        if LedgerAmounts(conn).integer:
+            return
         conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,59 +140,126 @@ def create_user(username, password):
     return True
 
 
-def create_income(user_id, source, amount, date):
+def _save_transaction(
+    connection,
+    table,
+    label_column,
+    user_id,
+    label,
+    amount,
+    date,
+    *,
+    description=None,
+    record_id=None,
+):
+    money = LedgerAmounts(connection)
+    fields = {label_column: label, money.column(): money.encode(amount), "date": date}
+    if table == "expenses":
+        fields["description"] = description
+    if record_id is None:
+        fields["user_id"] = user_id
+        placeholders = ", ".join("?" for _ in fields)
+        connection.execute(
+            f"INSERT INTO {table} ({', '.join(fields)}) VALUES ({placeholders})",
+            tuple(fields.values()),
+        )
+        return True
+    assignments = ", ".join(f"{name} = ?" for name in fields)
+    cursor = connection.execute(
+        f"UPDATE {table} SET {assignments} WHERE user_id = ? AND id = ?",
+        (*fields.values(), user_id, record_id),
+    )
+    return cursor.rowcount == 1
+
+
+def create_income(user_id, source, amount, date, *, record_id=None):
     with closing(create_connection()) as conn, conn:
-        conn.execute(
-            "INSERT INTO income (user_id, source, amount, date) VALUES (?, ?, ?, ?)",
-            (user_id, source, amount, date),
+        return _save_transaction(
+            conn, "income", "source", user_id, source, amount, date, record_id=record_id
         )
 
 
 def get_income_by_user_id(user_id):
-    conn = create_connection()
-    cur = conn.cursor()
-    cur.execute(
-        "SELECT * FROM income WHERE user_id = ? ORDER BY date DESC, id DESC", (user_id,)
-    )
-    income = cur.fetchall()
-    conn.close()
-    return income
+    with closing(create_connection()) as conn:
+        money = LedgerAmounts(conn)
+        rows = conn.execute(
+            f"SELECT id, user_id, source, {money.column()}, date FROM income "
+            "WHERE user_id = ? ORDER BY date DESC, id DESC",
+            (user_id,),
+        )
+        return list(money.rows(rows, 3))
 
 
 def get_expenses_fortbl_by_user_id(user_id):
-    conn = create_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM expenses WHERE user_id = ?", (user_id,))
-    expenses = cur.fetchall()
-    conn.close()
-    return expenses
+    with closing(create_connection()) as conn:
+        money = LedgerAmounts(conn)
+        rows = conn.execute(
+            f"SELECT id, user_id, category, {money.column()}, date, description "
+            "FROM expenses WHERE user_id = ?",
+            (user_id,),
+        )
+        return list(money.rows(rows, 3))
 
 
-def create_expense(user_id, category, amount, date, description):
+def create_expense(user_id, category, amount, date, description, *, record_id=None):
     with closing(create_connection()) as conn, conn:
-        conn.execute(
-            "INSERT INTO expenses (user_id, category, amount, date, description) VALUES (?, ?, ?, ?, ?)",
-            (user_id, category, amount, date, description),
+        return _save_transaction(
+            conn,
+            "expenses",
+            "category",
+            user_id,
+            category,
+            amount,
+            date,
+            description=description,
+            record_id=record_id,
+        )
+
+
+def get_expense_entry(user_id, record_id):
+    with closing(create_connection()) as conn:
+        money = LedgerAmounts(conn)
+        return money.first(
+            conn.execute(
+                f"SELECT category, {money.column()}, date, description FROM expenses WHERE user_id = ? AND id = ?",
+                (user_id, record_id),
+            ),
+            1,
+        )
+
+
+def get_income_entry(user_id, record_id):
+    with closing(create_connection()) as conn:
+        money = LedgerAmounts(conn)
+        return money.first(
+            conn.execute(
+                f"SELECT source, {money.column()}, date FROM income WHERE user_id = ? AND id = ?",
+                (user_id, record_id),
+            ),
+            1,
         )
 
 
 def get_goals_by_user_id(user_id):
-    conn = create_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM goals WHERE user_id = ?", (user_id,))
-    goals = cur.fetchall()
-    conn.close()
-    return goals
+    with closing(create_connection()) as conn:
+        money = LedgerAmounts(conn)
+        rows = conn.execute(
+            f"SELECT id, user_id, goal, {money.column('target_amount')}, {money.column('current_amount')} "
+            "FROM goals WHERE user_id = ?",
+            (user_id,),
+        )
+        return list(money.rows(rows, 3, 4))
 
 
 def create_goal(user_id, goal, target_amount, current_amount):
     with closing(create_connection()) as conn, conn:
+        money = LedgerAmounts(conn)
         conn.execute(
-            """
-            INSERT INTO goals (user_id, goal, target_amount, current_amount)
+            f"""
+            INSERT INTO goals (user_id, goal, {money.column("target_amount")}, {money.column("current_amount")})
             VALUES (?, ?, ?, ?)
-        """,
-            (user_id, goal, target_amount, current_amount),
+            """,
+            (user_id, goal, money.encode(target_amount), money.encode(current_amount)),
         )
 
 
@@ -212,25 +317,34 @@ def update_user_profile(user_id, username, password=None, profile_image=None):
             )
 
 
-def get_expenses_by_user_id(user_id):
-    conn = create_connection()
-    cursor = conn.execute(
-        """
-        SELECT date, amount FROM expenses WHERE user_id = ? ORDER BY date
-    """,
+def expense_history(connection, user_id, *, include_description=False):
+    money = LedgerAmounts(connection)
+    description = ", description" if include_description else ""
+    rows = connection.execute(
+        f"SELECT date, {money.column()}{description} FROM expenses WHERE user_id = ? ORDER BY date, id",
         (user_id,),
     )
-    expenses = [{"date": row[0], "amount": row[1]} for row in cursor.fetchall()]
-    conn.close()
-    return expenses
+    return money.rows(rows, 1)
+
+
+def get_expenses_by_user_id(user_id):
+    with closing(create_connection()) as conn:
+        return [
+            {"date": date, "amount": amount}
+            for date, amount in expense_history(conn, user_id)
+        ]
 
 
 def get_latest_expense(user_id):
     with closing(create_connection()) as conn:
-        return conn.execute(
-            "SELECT date, amount FROM expenses WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1",
-            (user_id,),
-        ).fetchone()
+        money = LedgerAmounts(conn)
+        return money.first(
+            conn.execute(
+                f"SELECT date, {money.column()} FROM expenses WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1",
+                (user_id,),
+            ),
+            1,
+        )
 
 
 def get_expense_page(user_id, query, page):
@@ -242,66 +356,86 @@ def get_expense_page(user_id, query, page):
         values.extend((query, query))
     with closing(create_connection()) as db:
         db.execute("BEGIN")
+        money = LedgerAmounts(db)
         total = db.execute(f"SELECT count(*) FROM expenses {where}", values).fetchone()[
             0
         ]
         pages = max(1, (total + size - 1) // size)
         page = min(page, pages)
         rows = db.execute(
-            f"""SELECT id, user_id, category, amount, date, description FROM expenses {where}
+            f"""SELECT id, user_id, category, {money.column()}, date, description FROM expenses {where}
                 ORDER BY date DESC, id DESC LIMIT ? OFFSET ?""",
             (*values, size, (page - 1) * size),
         ).fetchall()
-    return rows, page, pages, total
+    return list(money.rows(rows, 3)), page, pages, total
 
 
 def get_goal(user_id, goal_id):
     with closing(create_connection()) as db:
-        return db.execute(
-            "SELECT goal, target_amount, current_amount FROM goals WHERE user_id = ? AND id = ?",
-            (user_id, goal_id),
-        ).fetchone()
+        money = LedgerAmounts(db)
+        return money.first(
+            db.execute(
+                f"SELECT goal, {money.column('target_amount')}, {money.column('current_amount')} "
+                "FROM goals WHERE user_id = ? AND id = ?",
+                (user_id, goal_id),
+            ),
+            1,
+            2,
+        )
 
 
 def update_goal(user_id, goal_id, name, target, current):
     with closing(create_connection()) as db, db:
+        money = LedgerAmounts(db)
         result = db.execute(
-            "UPDATE goals SET goal = ?, target_amount = ?, current_amount = ? WHERE user_id = ? AND id = ?",
-            (name, target, current, user_id, goal_id),
+            f"UPDATE goals SET goal = ?, {money.column('target_amount')} = ?, "
+            f"{money.column('current_amount')} = ? WHERE user_id = ? AND id = ?",
+            (name, money.encode(target), money.encode(current), user_id, goal_id),
         )
         return result.rowcount == 1
 
 
 def get_recurring_expenses(user_id):
     with closing(create_connection()) as db:
-        return db.execute(
-            """SELECT id, category, amount, frequency, next_due_date FROM recurring_expenses
+        money = LedgerAmounts(db)
+        return list(
+            money.rows(
+                db.execute(
+                    f"""SELECT id, category, {money.column()}, frequency, next_due_date FROM recurring_expenses
                WHERE user_id = ? ORDER BY next_due_date, id""",
-            (user_id,),
-        ).fetchall()
+                    (user_id,),
+                ),
+                2,
+            )
+        )
 
 
 def get_recurring_expense(user_id, reminder_id):
     with closing(create_connection()) as db:
-        return db.execute(
-            """SELECT category, amount, frequency, next_due_date FROM recurring_expenses
+        money = LedgerAmounts(db)
+        return money.first(
+            db.execute(
+                f"""SELECT category, {money.column()}, frequency, next_due_date FROM recurring_expenses
                WHERE user_id = ? AND id = ?""",
-            (user_id, reminder_id),
-        ).fetchone()
+                (user_id, reminder_id),
+            ),
+            1,
+        )
 
 
 def save_recurring_expense(user_id, reminder_id, category, amount, frequency, due):
     with closing(create_connection()) as db, db:
-        fields = (category, amount, frequency, due, user_id)
+        money = LedgerAmounts(db)
+        fields = (category, money.encode(amount), frequency, due, user_id)
         if reminder_id is None:
             db.execute(
-                """INSERT INTO recurring_expenses (category, amount, frequency, next_due_date, user_id)
+                f"""INSERT INTO recurring_expenses (category, {money.column()}, frequency, next_due_date, user_id)
                    VALUES (?, ?, ?, ?, ?)""",
                 fields,
             )
             return True
         result = db.execute(
-            """UPDATE recurring_expenses SET category = ?, amount = ?, frequency = ?, next_due_date = ?
+            f"""UPDATE recurring_expenses SET category = ?, {money.column()} = ?, frequency = ?, next_due_date = ?
                WHERE user_id = ? AND id = ?""",
             (*fields, reminder_id),
         )

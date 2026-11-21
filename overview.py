@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import date
 from decimal import Decimal
 
-from models import create_connection
+from models import LedgerAmounts, create_connection
 
 
 def financial_overview(user_id, start, end):
@@ -12,18 +12,19 @@ def financial_overview(user_id, start, end):
     months = defaultdict(lambda: [Decimal(0), Decimal(0)])
     recent = []
     with closing(create_connection()) as db:
+        money = LedgerAmounts(db)
         rows = db.execute(
-            """
-            SELECT date, amount, source AS label, 0 AS kind, id FROM income
+            f"""
+            SELECT date, {money.column()}, source AS label, 0 AS kind, id FROM income
             WHERE user_id = ? AND date BETWEEN ? AND ?
             UNION ALL
-            SELECT date, amount, category, 1, id FROM expenses
+            SELECT date, {money.column()}, category, 1, id FROM expenses
             WHERE user_id = ? AND date BETWEEN ? AND ?
             ORDER BY date DESC, id DESC, kind
             """,
             (user_id, start, end, user_id, start, end),
         )
-        for entered_date, raw_amount, label, kind, _ in rows:
+        for entered_date, raw_amount, label, kind, _ in money.rows(rows, 1):
             month = date.fromisoformat(entered_date).isoformat()[:7]
             amount = Decimal(str(raw_amount))
             if not amount.is_finite():

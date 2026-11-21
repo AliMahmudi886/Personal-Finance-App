@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 from statistics import mean, median
 
-from models import create_connection
+from models import create_connection, expense_history
 
 MIN_HISTORY = 14
 HORIZON = 2
@@ -242,9 +242,7 @@ def build_forecast(history, today):
 
 def forecast_for_user(user_id, today):
     with closing(create_connection()) as db:
-        rows = db.execute(
-            "SELECT date, amount FROM expenses WHERE user_id = ?", (user_id,)
-        )
+        rows = expense_history(db, user_id)
         try:
             history = closed_month_history(rows, today)
         except (InvalidOperation, ValueError) as error:

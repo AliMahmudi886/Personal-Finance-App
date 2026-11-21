@@ -53,15 +53,19 @@ def restore_backup(backup, destination):
     _copy_new(backup, destination)
 
 
-def _minor_units(value, scale):
+def to_minor_units(value, scale):
     amount = Decimal(str(value))
     if not amount.is_finite():
         raise ValueError("Non-finite amount")
-    scaled = amount.scaleb(scale)
-    if not INT64_MIN <= scaled <= INT64_MAX:
+    if (
+        not Decimal(INT64_MIN).scaleb(-scale)
+        <= amount
+        <= Decimal(INT64_MAX).scaleb(-scale)
+    ):
         raise ValueError("Amount exceeds signed SQLite integer bounds")
-    if scaled != scaled.to_integral_value():
+    if amount != amount.quantize(Decimal(1).scaleb(-scale)):
         raise ValueError("Amount requires rounding")
+    scaled = amount.scaleb(scale)
     return int(scaled)
 
 
@@ -81,7 +85,7 @@ def migrate_backup(backup, destination, *, scale):
                 rows = connection.execute(f"SELECT id, {column} FROM {table}")
                 for row_id, amount in rows:
                     try:
-                        units = _minor_units(amount, scale)
+                        units = to_minor_units(amount, scale)
                     except (InvalidOperation, ValueError) as exc:
                         raise ValueError(
                             f"{table}.{column}, row {row_id}: {exc}"

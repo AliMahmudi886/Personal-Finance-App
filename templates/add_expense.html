@@ -1,12 +1,12 @@
 {% extends "entry_form.html" %}
 {% from "finance_macros.html" import field with context %}
-{% set heading = "Add expense" %}
+{% set heading = "Edit expense" if entry else "Add expense" %}
 {% set description = "Record a purchase or refund in your expense history." %}
 {% set submit_label = "Save expense" %}
 {% set cancel_endpoint = "view_expenses" %}
 {% block fields %}
-    {{ field('category', 'Category', maxlength=100) }}
-    {{ field('amount', 'Amount', 'number', hint='Enter a negative amount for a refund.') }}
-    {{ field('date', 'Date', 'date', today) }}
-    {{ field('description', 'Description (optional)', required=false) }}
+    {{ field('category', 'Category', value=entry[0] if entry else '', maxlength=100) }}
+    {{ field('amount', 'Amount', 'number', entry[1] if entry else '', hint='Enter a negative amount for a refund.') }}
+    {{ field('date', 'Date', 'date', entry[2] if entry else today) }}
+    {{ field('description', 'Description (optional)', value=(entry[3] or '') if entry else '', required=false) }}
 {% endblock %}

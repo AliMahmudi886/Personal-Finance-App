@@ -22,10 +22,20 @@ This preparation does not choose a currency, authorize rounding existing entries
 
 ## Synthetic rehearsal results
 
-The offline rehearsal takes a SQLite snapshot and an explicit scale, then creates a new database with integer columns suffixed by _minor. The app still reads the legacy schema. Use the rehearsal only with disposable fixtures. Run:
+The offline rehearsal takes a SQLite snapshot and an explicit scale, then creates a new database with integer columns suffixed by _minor. Use the rehearsal only with disposable fixtures. The app recognizes a migrated database when its monetary metadata specifies scale 2. Run:
 
     python -m unittest discover -s tests -p test_minor_unit_rehearsal.py -v
 
 At scale 2, expenses 0.10 plus 0.20 minus a 0.05 refund produce exactly 25 minor units. The next month totals 0, and a separate account totals 101. Fixtures also exercise income, both goal amounts, and recurring expenses. Restoration into a fresh file matches the complete logical dump of the source and passes SQLite integrity checks. Fractional minor units and out-of-range amounts abort without leaving a destination; the backup remains usable.
 
-Conversion uses the decimal rendering of each stored REAL value. Digits already lost to REAL storage are unrecoverable from the snapshot alone. Before rollout, resolve currency metadata and aggregate bounds, add app support for the migrated schema, and validate backup and cutover against an authorized staging copy.
+Conversion uses the decimal rendering of each stored REAL value. Digits already lost to REAL storage are unrecoverable from the snapshot alone. Before rollout, resolve currency metadata and aggregate bounds, and validate backup and cutover against an authorized staging copy.
+
+## App integration rehearsal
+
+The app selects the amount representation per database. A database with no monetary metadata uses its existing schema. For a migrated database, writes store integer minor units and reject fractional minor units or signed 64-bit overflow. Reads decode to Decimal for the overview and spending forecast. Model and chart interfaces that require floating point convert after monthly aggregation or at rendering.
+
+The app uses two decimal places in its existing forms and displays, so startup rejects a migrated database with any other scale. Point FINANCE_DB_PATH only at the disposable migrated copy for rehearsal. Startup does not migrate a database.
+
+The integration test runs through the Flask forms using a migrated fixture. It verifies expense and income edits, ownership, goal and reminder updates, overview totals, and the forecast over closed months. Run:
+
+    python -m unittest discover -s tests -k migrated_minor -v

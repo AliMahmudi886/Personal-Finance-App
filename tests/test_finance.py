@@ -486,6 +486,121 @@ class FinanceTest(unittest.TestCase):
         self.assertNotIn(b"9000000", page.data)
         self.assertNotIn(b"1000000", page.data)
 
+    def test_migrated_minor_unit_ledger_through_app_routes(self):
+        from datetime import date
+        from decimal import Decimal
+
+        from forecast import MIN_HISTORY, forecast_for_user, month_index, month_label
+        from minor_unit_rehearsal import migrate_backup
+        from ml_model import monthly_expenses
+        from models import create_expense, get_user_by_username, init_db
+
+        self.sign_in(self.client, "integer-owner")
+        other = self.app.test_client()
+        self.sign_in(other, "integer-other")
+        owner = get_user_by_username("integer-owner")[0]
+        outsider = get_user_by_username("integer-other")[0]
+        today = date.today()
+        current = month_index(today)
+        for month in range(current - MIN_HISTORY, current):
+            day = month_label(month) + "-01"
+            for amount in ("0.10", "0.20", "-0.05"):
+                create_expense(owner, "Migrated fixture", amount, day, "")
+            create_expense(outsider, "Other fixture", "999.99", day, "")
+        migrated = self.db_path.with_name("minor.sqlite")
+        migrate_backup(self.db_path, migrated, scale=2)
+        self.enterContext(patch.dict(os.environ, FINANCE_DB_PATH=str(migrated)))
+        init_db()
+
+        report_day = today.isoformat()
+        expense = {"category": "Exact expense", "amount": "0.10", "date": report_day}
+        income = {"source": "Exact income", "amount": "0.30", "date": report_day}
+        for path, data in [("/add_expense", expense), ("/add_income", income)]:
+            self.assertEqual(self.submit(self.client, path, data).status_code, 302)
+        with closing(sqlite3.connect(migrated)) as db:
+            expense_id = db.execute(
+                "SELECT id FROM expenses WHERE category = 'Exact expense'"
+            ).fetchone()[0]
+            income_id = db.execute("SELECT id FROM income").fetchone()[0]
+
+        for path, view, data, updated in [
+            (f"/expenses/{expense_id}/edit", "/view_expenses", expense, "0.20"),
+            (f"/income/{income_id}/edit", "/view_income", income, "0.45"),
+        ]:
+            self.assertIn(path.encode(), self.client.get(view).data)
+            self.assertEqual(other.get(path).status_code, 404)
+            self.assertEqual(
+                self.submit(self.client, path, {**data, "amount": updated}).status_code,
+                302,
+            )
+            self.assertIn(f"${updated}".encode(), self.client.get(view).data)
+            for invalid in ("0.2001", "92233720368547758.08"):
+                self.assertEqual(
+                    self.submit(
+                        self.client, path, {**data, "amount": invalid}
+                    ).status_code,
+                    400,
+                )
+
+        goal = {"goal": "Exact goal", "target_amount": "1.23", "current_amount": "0.10"}
+        reminder = {
+            "category": "Exact reminder",
+            "amount": "0.70",
+            "frequency": "monthly",
+            "next_due_date": report_day,
+        }
+        for path, data in [
+            ("/add_goal", goal),
+            ("/goals/1/edit", {**goal, "current_amount": "0.25"}),
+            ("/recurring/add", reminder),
+            ("/recurring/1/edit", {**reminder, "amount": "0.80"}),
+        ]:
+            self.assertEqual(self.submit(self.client, path, data).status_code, 302)
+
+        with closing(sqlite3.connect(migrated)) as db:
+            self.assertEqual(
+                db.execute(
+                    "SELECT amount_minor, typeof(amount_minor) FROM expenses WHERE id = ?",
+                    (expense_id,),
+                ).fetchone(),
+                (20, "integer"),
+            )
+            self.assertEqual(
+                db.execute("SELECT amount_minor FROM income").fetchone(), (45,)
+            )
+            self.assertEqual(
+                db.execute(
+                    "SELECT target_amount_minor, current_amount_minor FROM goals"
+                ).fetchone(),
+                (123, 25),
+            )
+            self.assertEqual(
+                db.execute("SELECT amount_minor FROM recurring_expenses").fetchone(),
+                (80,),
+            )
+
+        report = self.client.get(f"/?period=custom&start={report_day}&end={report_day}")
+        self.assertEqual(report.status_code, 200)
+        for value in (b"$0.20", b"$0.45", b"$0.25"):
+            self.assertIn(value, report.data)
+        self.assertIn(b"$0.20", self.client.get("/recommend_savings").data)
+        self.assertIn(b"$0.25", self.client.get("/view_goals").data)
+        self.assertIn(b"$0.80", self.client.get("/recurring").data)
+        self.assertEqual(monthly_expenses(owner)["amount"].iloc[-2], 0.25)
+
+        forecast, count = forecast_for_user(owner, today)
+        self.assertEqual(count, MIN_HISTORY)
+        self.assertEqual(forecast.amount, Decimal("0.25"))
+        self.assertTrue(
+            all(amount == Decimal("0.25") for _, amount in forecast.history)
+        )
+        prediction = self.client.get("/predict_expenses")
+        self.assertEqual(prediction.status_code, 200)
+        self.assertIn(
+            f"Its estimate for {month_label(current + 1)} is $0.25.".encode(),
+            prediction.data,
+        )
+
     @unittest.skipUnless(
         os.environ.get("FINANCE_TEST_ML") == "1", "requires TensorFlow runtime"
     )

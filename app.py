@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import closing
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from math import isfinite
@@ -31,14 +32,18 @@ from ml_model import (
     train_autoencoder,
 )
 from models import (
+    LedgerAmounts,
+    create_connection,
     create_expense,
     create_goal,
     create_income,
     create_user,
+    get_expense_entry,
     get_expense_page,
     get_goal,
     get_goals_by_user_id,
     get_income_by_user_id,
+    get_income_entry,
     get_latest_expense,
     get_recurring_expense,
     get_recurring_expenses,
@@ -97,11 +102,14 @@ def invalid_expense_history(error):
     return render_template("analytics_error.html"), 422
 
 
-def checked_amount(value):
+def checked_amount(value, *, ledger_entry=True):
     amount = Decimal(value)
     numeric = float(amount) if amount.is_finite() else float("nan")
     if not isfinite(numeric) or (numeric == 0 and not amount.is_zero()):
         raise ValueError("Enter a finite amount that fits the ledger format.")
+    if ledger_entry:
+        with closing(create_connection()) as db:
+            LedgerAmounts(db).encode(amount)
     return str(amount)
 
 
@@ -202,29 +210,53 @@ def logout():
 
 
 @app.route("/add_expense", methods=["GET", "POST"])
-def add_expense():
+@app.route("/expenses/<int:record_id>/edit", methods=["GET", "POST"])
+def add_expense(record_id=None):
+    return transaction_form("expense", record_id)
+
+
+def transaction_form(kind, record_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
+    uid = session["user_id"]
+    is_expense = kind == "expense"
+    label_field = "category" if is_expense else "source"
+    entry = None
+    if record_id is not None:
+        get_entry = get_expense_entry if is_expense else get_income_entry
+        entry = get_entry(uid, record_id)
+        if entry is None:
+            abort(404)
+
+    template = f"add_{kind}.html"
+    view = {"entry": entry, "today": date.today().isoformat()}
     if request.method == "POST":
         try:
-            category = required_label("category")
-            amount = checked_amount(request.form["amount"])
-            entered_date = transaction_date(request.form["date"])
+            label = required_label(label_field)
+            amount = checked_amount(request.form.get("amount", ""))
+            entered_date = transaction_date(request.form.get("date", ""))
         except (InvalidOperation, ValueError):
             flash("Enter a name, a valid amount and a valid date.", "danger")
-            return render_template(
-                "add_expense.html", today=date.today().isoformat()
-            ), 400
-        create_expense(
-            session["user_id"],
-            category,
-            amount,
-            entered_date,
-            request.form.get("description", ""),
+            return render_template(template, **view), 400
+        if is_expense:
+            saved = create_expense(
+                uid,
+                label,
+                amount,
+                entered_date,
+                request.form.get("description", ""),
+                record_id=record_id,
+            )
+        else:
+            saved = create_income(uid, label, amount, entered_date, record_id=record_id)
+        if not saved:
+            abort(404)
+        flash(
+            f"{kind.title()} {'updated' if record_id is not None else 'added'}!",
+            "success",
         )
-        flash("Expense added!", "success")
-        return redirect(url_for("view_expenses"))
-    return render_template("add_expense.html", today=date.today().isoformat())
+        return redirect(url_for("view_expenses" if is_expense else "view_income"))
+    return render_template(template, **view)
 
 
 @app.route("/view_expenses")
@@ -294,8 +326,8 @@ def view_goals():
     for goal_id, _, name, target, current in get_goals_by_user_id(g.user["id"]):
         progress = None
         if (
-            isinstance(target, (float, int))
-            and isinstance(current, (float, int))
+            isinstance(target, (float, int, Decimal))
+            and isinstance(current, (float, int, Decimal))
             and isfinite(target)
             and isfinite(current)
             and target > 0
@@ -455,25 +487,9 @@ def profile_image():
 
 
 @app.route("/add_income", methods=["GET", "POST"])
-def add_income():
-    if "user_id" not in session:
-        return redirect(url_for("login"))
-
-    if request.method == "POST":
-        try:
-            source = required_label("source")
-            amount = checked_amount(request.form["amount"])
-            entered_date = transaction_date(request.form["date"])
-        except (InvalidOperation, ValueError):
-            flash("Enter a name, a valid amount and a valid date.", "danger")
-            return render_template(
-                "add_income.html", today=date.today().isoformat()
-            ), 400
-        create_income(session["user_id"], source, amount, entered_date)
-        flash("Income added!", "success")
-        return redirect(url_for("view_income"))
-
-    return render_template("add_income.html", today=date.today().isoformat())
+@app.route("/income/<int:record_id>/edit", methods=["GET", "POST"])
+def add_income(record_id=None):
+    return transaction_form("income", record_id)
 
 
 @app.route("/view_income")
@@ -504,7 +520,9 @@ def predict_expenses():
             scenario_error = "The forecast period changed or is unavailable. Review the current forecast."
         else:
             try:
-                adjustment = Decimal(checked_amount(adjustment_input))
+                adjustment = Decimal(
+                    checked_amount(adjustment_input, ledger_entry=False)
+                )
                 if adjustment != adjustment.quantize(Decimal("0.01")):
                     raise ValueError
                 scenario = forecast.amount + adjustment
@@ -595,7 +613,7 @@ def recommend_savings():
             transaction_date(entered_date)
         except ValueError as error:
             raise InvalidExpenseHistory from error
-        if not isinstance(amount, (int, float)) or not isfinite(amount):
+        if not isinstance(amount, (int, float, Decimal)) or not isfinite(amount):
             raise InvalidExpenseHistory
     return render_template("recommend_savings.html", latest=latest)
 

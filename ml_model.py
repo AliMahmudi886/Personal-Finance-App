@@ -1,4 +1,5 @@
 from contextlib import closing
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -9,13 +10,13 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import MinMaxScaler
 from textblob import TextBlob
 
-from models import create_connection
+from models import create_connection, expense_history
 
 
 def fetch_expense_data(user_id):
-    query = "SELECT date, amount, description FROM expenses WHERE user_id = ? ORDER BY date, id"
     with closing(create_connection()) as conn:
-        df = pd.read_sql_query(query, conn, params=(user_id,))
+        rows = list(expense_history(conn, user_id, include_description=True))
+    df = pd.DataFrame(rows, columns=["date", "amount", "description"])
 
     # Replace None with empty string in 'description' column
     df["description"] = df["description"].fillna("")
@@ -33,14 +34,18 @@ class InvalidExpenseHistory(ValueError):
 def monthly_expenses(user_id):
     data = fetch_expense_data(user_id)[["date", "amount"]]
     data["date"] = pd.to_datetime(data["date"], format="%Y-%m-%d", errors="coerce")
-    data["amount"] = pd.to_numeric(data["amount"], errors="coerce")
-    valid = data["date"].notna() & np.isfinite(data["amount"])
+    integer_ledger = not data.empty and isinstance(data["amount"].iloc[0], Decimal)
+    if not integer_ledger:
+        data["amount"] = pd.to_numeric(data["amount"], errors="coerce")
+    valid = data["date"].notna() & np.isfinite(data["amount"].astype(float))
     if not valid.all():
         raise InvalidExpenseHistory
     data = data.set_index("date")
     if data.empty:
         return data
     monthly = data.resample("ME").sum()
+    if integer_ledger:
+        monthly["amount"] = monthly["amount"].astype(float)
     if not np.isfinite(monthly["amount"]).all():
         raise InvalidExpenseHistory
     return monthly
