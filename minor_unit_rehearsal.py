@@ -1,8 +1,9 @@
 """Offline minor-unit migration rehearsal for disposable SQLite fixtures."""
 
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import closing
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -109,11 +110,76 @@ def _inspect_amounts(connection, scale):
     return report
 
 
+def _account_month_totals(db, scale, *, migrated):
+    totals = defaultdict(lambda: (0, 0))
+    date_columns = {
+        "expenses": "date",
+        "income": "date",
+        "recurring_expenses": "next_due_date",
+    }
+    for table, columns in AMOUNT_COLUMNS.items():
+        date_column = date_columns.get(table, "NULL")
+        amount_columns = ", ".join(
+            f"{column}_minor" if migrated else column for column in columns
+        )
+        rows = db.execute(
+            f"SELECT id, user_id, {date_column}, {amount_columns} FROM {table}"
+        )
+        for row_id, user_id, raw_date, *values in rows:
+            month = None
+            if table in date_columns:
+                try:
+                    month = date.fromisoformat(raw_date).isoformat()[:7]
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"{table}, row {row_id}: invalid ledger date"
+                    ) from error
+            for column, value in zip(columns, values, strict=True):
+                try:
+                    if migrated:
+                        if type(value) is not int:
+                            raise ValueError("Amount is not stored as an integer")
+                        units = value
+                    else:
+                        units = to_minor_units(value, scale)
+                except (InvalidOperation, ValueError) as error:
+                    raise ValueError(
+                        f"{table}.{column}, row {row_id}: {error}"
+                    ) from error
+                group = (table, column, user_id, month)
+                count, total = totals[group]
+                totals[group] = (count + 1, total + units)
+    return totals
+
+
+def reconcile_migration(backup, destination, *, scale):
+    """Return differing groups as (before, after) pairs of (count, minor units)."""
+    _validate_scale(scale)
+    snapshots = []
+    for path, migrated in ((backup, False), (destination, True)):
+        source = Path(path).resolve(strict=True)
+        with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)) as db:
+            db.execute("BEGIN")
+            _verify(db)
+            if migrated and db.execute(
+                "SELECT scale FROM monetary_metadata WHERE id = 1"
+            ).fetchone() != (scale,):
+                raise ValueError("Migrated ledger scale does not match")
+            snapshots.append(_account_month_totals(db, scale, migrated=migrated))
+    before, after = snapshots
+    return {
+        group: (before.get(group), after.get(group))
+        for group in before.keys() | after.keys()
+        if before.get(group) != after.get(group)
+    }
+
+
 def migrate_backup(backup, destination, *, scale):
     """Create an offline copy with integer amount columns; reject implicit rounding."""
     _validate_scale(scale)
 
     def migrate(connection):
+        before = _account_month_totals(connection, scale, migrated=False)
         for table, columns in AMOUNT_COLUMNS.items():
             for column in columns:
                 minor = f"{column}_minor"
@@ -138,5 +204,7 @@ def migrate_backup(backup, destination, *, scale):
             "id INTEGER PRIMARY KEY CHECK (id = 1), scale INTEGER NOT NULL)"
         )
         connection.execute("INSERT INTO monetary_metadata VALUES (1, ?)", (scale,))
+        if _account_month_totals(connection, scale, migrated=True) != before:
+            raise ValueError("Account and month totals changed during migration")
 
     _copy_new(backup, destination, migrate)

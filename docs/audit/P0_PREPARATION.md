@@ -45,3 +45,9 @@ The integration test runs through the Flask forms using a migrated fixture. It v
 Before creating a migrated copy, call inspect_backup(snapshot, scale=2) from minor_unit_rehearsal.py. The snapshot is opened read-only and checked for SQLite integrity and foreign keys. Each monetary column reports its accepted field count, rejected field counts by cause, and the accepted subtotal in integer minor units. A subtotal is partial when the column has any rejected values. Goal amounts are counted independently. Reports contain no row IDs or original amount values.
 
 The synthetic tests verify that multiple simultaneous failure causes are reported, that the snapshot bytes remain identical, and that each clean column's subtotal and count match the migrated database. This is a column-level check. Account-level and month-level reconciliation remain separate from this report.
+
+## Reconciliation by account and month
+
+Migration now compares row count and exact minor-unit totals before and after conversion within the same transaction. Expenses and income group by transaction month; recurring expenses group by next due month; goal target and current balances group separately by account. Unparseable ledger dates prevent reconciliation and abort the destination. Sums use Python integers, avoiding SQLite aggregate overflow.
+
+For two existing disposable snapshots, call reconcile_migration(backup, migrated, scale=2). An empty dictionary indicates matching groups. Differences show before and after counts and totals keyed by table, column, account ID, and month, so keep the result with the protected snapshots. This verifies grouped totals and counts. Offset changes within one group can still cancel out.

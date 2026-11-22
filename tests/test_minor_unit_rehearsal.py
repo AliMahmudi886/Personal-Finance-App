@@ -6,7 +6,12 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from minor_unit_rehearsal import inspect_backup, migrate_backup, restore_backup
+from minor_unit_rehearsal import (
+    inspect_backup,
+    migrate_backup,
+    reconcile_migration,
+    restore_backup,
+)
 from models import init_db
 
 
@@ -175,3 +180,25 @@ class MinorUnitRehearsalTest(unittest.TestCase):
                         "accepted_total_minor": total,
                     },
                 )
+
+    def test_reconciliation_detects_drift_hidden_by_unchanged_grand_totals(self):
+        migrate_backup(self.source, self.target, scale=2)
+        before = self.source.read_bytes()
+        self.assertEqual(reconcile_migration(self.source, self.target, scale=2), {})
+        with closing(sqlite3.connect(self.target)) as db, db:
+            db.execute("UPDATE expenses SET user_id = 2 WHERE id = 1")
+            db.execute("UPDATE expenses SET date = '2026-02-02' WHERE id = 2")
+            self.assertEqual(
+                db.execute("SELECT SUM(amount_minor) FROM expenses").fetchone(), (126,)
+            )
+        migrated_bytes = self.target.read_bytes()
+        self.assertEqual(
+            reconcile_migration(self.source, self.target, scale=2),
+            {
+                ("expenses", "amount", 1, "2026-01"): ((3, 25), (1, -5)),
+                ("expenses", "amount", 1, "2026-02"): ((1, 0), (2, 20)),
+                ("expenses", "amount", 2, "2026-01"): ((1, 101), (2, 111)),
+            },
+        )
+        self.assertEqual(self.source.read_bytes(), before)
+        self.assertEqual(self.target.read_bytes(), migrated_bytes)
