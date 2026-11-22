@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from itertools import zip_longest
 from pathlib import Path
 
 AMOUNT_COLUMNS = {
@@ -174,6 +175,75 @@ def reconcile_migration(backup, destination, *, scale):
     }
 
 
+def _amount_records(db, table, *, migrated, scale):
+    columns = AMOUNT_COLUMNS[table]
+    amounts = ", ".join(f"{column}_minor" if migrated else column for column in columns)
+    date_column = {
+        "expenses": "date",
+        "income": "date",
+        "recurring_expenses": "next_due_date",
+    }.get(table, "NULL")
+    for row_id, owner, day, *values in db.execute(
+        f"SELECT id, user_id, {date_column}, {amounts} FROM {table} ORDER BY id"
+    ):
+        if not migrated:
+            values = [to_minor_units(value, scale) for value in values]
+        elif any(type(value) is not int for value in values):
+            raise ValueError(f"{table}, row {row_id}: amount is not an integer")
+        yield row_id, owner, day, *values
+
+
+def _differing_rows(before, after):
+    differing = []
+    left = next(before, None)
+    right = next(after, None)
+    while left is not None and right is not None:
+        if left[0] < right[0]:
+            differing.append(left[0])
+            left = next(before, None)
+        elif left[0] > right[0]:
+            differing.append(right[0])
+            right = next(after, None)
+        else:
+            if left != right:
+                differing.append(left[0])
+            left = next(before, None)
+            right = next(after, None)
+    for remaining, rows in ((left, before), (right, after)):
+        if remaining is not None:
+            differing.append(remaining[0])
+            differing.extend(row[0] for row in rows)
+    return differing
+
+
+def reconcile_migration_rows(backup, destination, *, scale):
+    """Read two disposable snapshots and report record IDs with monetary drift."""
+    _validate_scale(scale)
+    source = Path(backup).resolve(strict=True).as_uri()
+    target = Path(destination).resolve(strict=True).as_uri()
+    with (
+        closing(sqlite3.connect(f"{source}?mode=ro", uri=True)) as before,
+        closing(sqlite3.connect(f"{target}?mode=ro", uri=True)) as after,
+    ):
+        for db in (before, after):
+            db.execute("BEGIN")
+            _verify(db)
+        if after.execute(
+            "SELECT scale FROM monetary_metadata WHERE id = 1"
+        ).fetchone() != (scale,):
+            raise ValueError("Migrated ledger scale does not match")
+        return {
+            table: differences
+            for table in AMOUNT_COLUMNS
+            if (
+                differences := _differing_rows(
+                    _amount_records(before, table, migrated=False, scale=scale),
+                    _amount_records(after, table, migrated=True, scale=scale),
+                )
+            )
+        }
+
+
 def migrate_backup(backup, destination, *, scale):
     """Create an offline copy with integer amount columns; reject implicit rounding."""
     _validate_scale(scale)
@@ -198,6 +268,12 @@ def migrate_backup(backup, destination, *, scale):
                     connection.execute(
                         f"UPDATE {table} SET {minor} = ? WHERE id = ?", (units, row_id)
                     )
+        for table, columns in AMOUNT_COLUMNS.items():
+            original = _amount_records(connection, table, migrated=False, scale=scale)
+            converted = _amount_records(connection, table, migrated=True, scale=scale)
+            if any(left != right for left, right in zip_longest(original, converted)):
+                raise ValueError(f"{table}: record amounts changed during migration")
+            for column in columns:
                 connection.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
         connection.execute(
             "CREATE TABLE monetary_metadata ("

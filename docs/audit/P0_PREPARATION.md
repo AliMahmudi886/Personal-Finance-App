@@ -51,3 +51,9 @@ The synthetic tests verify that multiple simultaneous failure causes are reporte
 Migration now compares row count and exact minor-unit totals before and after conversion within the same transaction. Expenses and income group by transaction month; recurring expenses group by next due month; goal target and current balances group separately by account. Unparseable ledger dates prevent reconciliation and abort the destination. Sums use Python integers, avoiding SQLite aggregate overflow.
 
 For two existing disposable snapshots, call reconcile_migration(backup, migrated, scale=2). An empty dictionary indicates matching groups. Differences show before and after counts and totals keyed by table, column, account ID, and month, so keep the result with the protected snapshots. This verifies grouped totals and counts. Offset changes within one group can still cancel out.
+
+### Record-level reconciliation
+
+Migration checks each record's stored minor units against the conversion before removing the legacy columns. For a follow-up comparison of disposable snapshots, call reconcile_migration_rows(backup, migrated, scale=2). It compares IDs, account ownership, full dates, and monetary columns. It returns differing IDs by table, including added or missing records. Keep the output with the protected snapshots. Other fields such as descriptions are outside this comparison.
+
+The regression fixture moves two units between records in one account and month, keeping the count and total constant. Group reconciliation remains clean for expenses, while the record check identifies both affected IDs.

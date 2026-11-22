@@ -10,6 +10,7 @@ from minor_unit_rehearsal import (
     inspect_backup,
     migrate_backup,
     reconcile_migration,
+    reconcile_migration_rows,
     restore_backup,
 )
 from models import init_db
@@ -202,3 +203,32 @@ class MinorUnitRehearsalTest(unittest.TestCase):
         )
         self.assertEqual(self.source.read_bytes(), before)
         self.assertEqual(self.target.read_bytes(), migrated_bytes)
+
+    def test_row_reconciliation_detects_equal_and_opposite_amount_changes(self):
+        migrate_backup(self.source, self.target, scale=2)
+        self.assertEqual(
+            reconcile_migration_rows(self.source, self.target, scale=2), {}
+        )
+        with closing(sqlite3.connect(self.target)) as db, db:
+            db.execute(
+                "UPDATE expenses SET amount_minor = amount_minor + 2 WHERE id = 1"
+            )
+            db.execute(
+                "UPDATE expenses SET amount_minor = amount_minor - 2 WHERE id = 2"
+            )
+            db.execute(
+                "UPDATE goals SET current_amount_minor = current_amount_minor + 1 WHERE id = 1"
+            )
+            db.execute("DELETE FROM recurring_expenses WHERE id = 1")
+        self.assertNotIn(
+            "expenses",
+            {key[0] for key in reconcile_migration(self.source, self.target, scale=2)},
+        )
+        self.assertEqual(
+            reconcile_migration_rows(self.source, self.target, scale=2),
+            {
+                "expenses": [1, 2],
+                "goals": [1],
+                "recurring_expenses": [1],
+            },
+        )
