@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from minor_unit_rehearsal import migrate_backup, restore_backup
+from minor_unit_rehearsal import inspect_backup, migrate_backup, restore_backup
 from models import init_db
 
 
@@ -127,3 +127,51 @@ class MinorUnitRehearsalTest(unittest.TestCase):
                     )
                 self.backup.unlink()
                 self.target.unlink()
+
+    def test_read_only_preflight_counts_every_problem_and_exact_subtotals(self):
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("UPDATE income SET amount = 'unknown'")
+            db.execute("UPDATE goals SET current_amount = 0.001, target_amount = 1e18")
+        before = self.source.read_bytes()
+        report = inspect_backup(self.source, scale=2)
+        self.assertEqual(self.source.read_bytes(), before)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(
+            report["expenses.amount"],
+            {
+                "accepted": 5,
+                "rejected": {},
+                "accepted_total_minor": 126,
+            },
+        )
+        self.assertEqual(report["income.amount"]["rejected"], {"Invalid amount": 1})
+        self.assertEqual(
+            report["goals.current_amount"]["rejected"], {"Amount requires rounding": 1}
+        )
+        self.assertEqual(
+            report["goals.target_amount"]["rejected"],
+            {
+                "Amount exceeds signed SQLite integer bounds": 1,
+            },
+        )
+        self.assertEqual(
+            report["recurring_expenses.amount"]["accepted_total_minor"], 205
+        )
+
+    def test_preflight_totals_match_migrated_integer_columns(self):
+        report = inspect_backup(self.source, scale=2)
+        migrate_backup(self.source, self.target, scale=2)
+        with closing(sqlite3.connect(self.target)) as db:
+            for field, summary in report.items():
+                table, column = field.split(".")
+                count, total = db.execute(
+                    f"SELECT COUNT(*), SUM({column}_minor) FROM {table}"
+                ).fetchone()
+                self.assertEqual(
+                    summary,
+                    {
+                        "accepted": count,
+                        "rejected": {},
+                        "accepted_total_minor": total,
+                    },
+                )

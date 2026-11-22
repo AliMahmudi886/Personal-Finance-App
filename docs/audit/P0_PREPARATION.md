@@ -39,3 +39,9 @@ The app uses two decimal places in its existing forms and displays, so startup r
 The integration test runs through the Flask forms using a migrated fixture. It verifies expense and income edits, ownership, goal and reminder updates, overview totals, and the forecast over closed months. Run:
 
     python -m unittest discover -s tests -k migrated_minor -v
+
+## Read-only preflight
+
+Before creating a migrated copy, call inspect_backup(snapshot, scale=2) from minor_unit_rehearsal.py. The snapshot is opened read-only and checked for SQLite integrity and foreign keys. Each monetary column reports its accepted field count, rejected field counts by cause, and the accepted subtotal in integer minor units. A subtotal is partial when the column has any rejected values. Goal amounts are counted independently. Reports contain no row IDs or original amount values.
+
+The synthetic tests verify that multiple simultaneous failure causes are reported, that the snapshot bytes remain identical, and that each clean column's subtotal and count match the migrated database. This is a column-level check. Account-level and month-level reconciliation remain separate from this report.

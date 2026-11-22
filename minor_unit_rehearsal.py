@@ -1,6 +1,7 @@
 """Offline minor-unit migration rehearsal for disposable SQLite fixtures."""
 
 import sqlite3
+from collections import Counter
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -69,10 +70,48 @@ def to_minor_units(value, scale):
     return int(scaled)
 
 
-def migrate_backup(backup, destination, *, scale):
-    """Create an offline copy with integer amount columns; reject implicit rounding."""
+def _validate_scale(scale):
     if type(scale) is not int or not 0 <= scale <= 9:
         raise ValueError("Scale must be an integer between 0 and 9")
+
+
+def inspect_backup(backup, *, scale):
+    """Return counts and exact subtotals without exposing individual records."""
+    _validate_scale(scale)
+    source = Path(backup).resolve(strict=True)
+    with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)) as db:
+        db.execute("BEGIN")
+        _verify(db)
+        return _inspect_amounts(db, scale)
+
+
+def _inspect_amounts(connection, scale):
+    report = {}
+    for table, columns in AMOUNT_COLUMNS.items():
+        for column in columns:
+            accepted = total = 0
+            rejected = Counter()
+            for (value,) in connection.execute(f"SELECT {column} FROM {table}"):
+                try:
+                    units = to_minor_units(value, scale)
+                except InvalidOperation:
+                    rejected["Invalid amount"] += 1
+                except ValueError as error:
+                    rejected[str(error)] += 1
+                else:
+                    accepted += 1
+                    total += units
+            report[f"{table}.{column}"] = {
+                "accepted": accepted,
+                "rejected": dict(rejected),
+                "accepted_total_minor": total,
+            }
+    return report
+
+
+def migrate_backup(backup, destination, *, scale):
+    """Create an offline copy with integer amount columns; reject implicit rounding."""
+    _validate_scale(scale)
 
     def migrate(connection):
         for table, columns in AMOUNT_COLUMNS.items():
