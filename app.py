@@ -105,12 +105,15 @@ def invalid_expense_history(error):
 
 def checked_amount(value, *, ledger_entry=True):
     amount = Decimal(value)
+    if ledger_entry:
+        with closing(create_connection()) as db:
+            ledger = LedgerAmounts(db)
+            if ledger.integer:
+                ledger.encode(amount)
+                return str(amount)
     numeric = float(amount) if amount.is_finite() else float("nan")
     if not isfinite(numeric) or (numeric == 0 and not amount.is_zero()):
         raise ValueError("Enter a finite amount that fits the ledger format.")
-    if ledger_entry:
-        with closing(create_connection()) as db:
-            LedgerAmounts(db).encode(amount)
     return str(amount)
 
 

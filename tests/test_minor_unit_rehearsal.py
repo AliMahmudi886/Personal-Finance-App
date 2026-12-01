@@ -4,16 +4,19 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from decimal import Context, Decimal, Inexact, localcontext
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
 from minor_unit_rehearsal import (
+    from_minor_units,
     inspect_backup,
     migrate_backup,
     reconcile_migration,
     reconcile_migration_rows,
     restore_backup,
+    to_minor_units,
 )
 from models import create_expense, init_db
 
@@ -363,3 +366,21 @@ class MinorUnitRehearsalTest(unittest.TestCase):
             migrate_backup(self.source, self.target, scale=2)
         self.assertFalse(self.target.exists())
         self.assertEqual(self.source.read_bytes(), before)
+
+    def test_exact_conversion_at_integer_bounds_and_under_caller_context(self):
+        with localcontext(Context(prec=4, traps=[Inexact])):
+            for value, units in (
+                ("92233720368547758.07", 2**63 - 1),
+                ("-92233720368547758.08", -(2**63)),
+                ("9007199254740992.01", 900719925474099201),
+                ("0.1000", 10),
+            ):
+                with self.subTest(value=value):
+                    self.assertEqual(to_minor_units(value, 2), units)
+                    self.assertEqual(from_minor_units(units, 2), Decimal(value))
+            for value in ("92233720368547758.08", "-92233720368547758.09"):
+                with self.assertRaisesRegex(ValueError, "integer bounds"):
+                    to_minor_units(value, 2)
+            for value in ("0.100000000000000000000001", "-0.001", "1e-1000001"):
+                with self.assertRaisesRegex(ValueError, "requires rounding"):
+                    to_minor_units(value, 2)

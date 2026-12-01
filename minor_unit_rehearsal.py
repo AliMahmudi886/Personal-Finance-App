@@ -4,7 +4,7 @@ import sqlite3
 from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Context, Decimal, InvalidOperation, localcontext
 from itertools import zip_longest
 from pathlib import Path
 
@@ -60,16 +60,22 @@ def to_minor_units(value, scale):
     amount = Decimal(str(value))
     if not amount.is_finite():
         raise ValueError("Non-finite amount")
-    if (
-        not Decimal(INT64_MIN).scaleb(-scale)
-        <= amount
-        <= Decimal(INT64_MAX).scaleb(-scale)
-    ):
-        raise ValueError("Amount exceeds signed SQLite integer bounds")
-    if amount != amount.quantize(Decimal(1).scaleb(-scale)):
-        raise ValueError("Amount requires rounding")
-    scaled = amount.scaleb(scale)
-    return int(scaled)
+    # Signed SQLite integers fit in 19 decimal digits. Use a fresh context so
+    # callers cannot change monetary bounds or rounding checks.
+    with localcontext(Context(prec=19)):
+        if (
+            not from_minor_units(INT64_MIN, scale)
+            <= amount
+            <= from_minor_units(INT64_MAX, scale)
+        ):
+            raise ValueError("Amount exceeds signed SQLite integer bounds")
+        if amount != amount.quantize(Decimal(1).scaleb(-scale)):
+            raise ValueError("Amount requires rounding")
+        return int(amount.scaleb(scale))
+
+
+def from_minor_units(value, scale):
+    return Decimal(value).scaleb(-scale, context=Context(prec=19))
 
 
 def _validate_scale(scale):

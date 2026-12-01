@@ -57,3 +57,7 @@ For two existing disposable snapshots, call reconcile_migration(backup, migrated
 Migration checks each record's stored minor units against the conversion before removing the legacy columns. For a follow-up comparison of disposable snapshots, call reconcile_migration_rows(backup, migrated, scale=2). It compares IDs, account ownership, full dates, monetary columns, and the financial tables' labels, descriptions, and recurrence frequency. It returns differing IDs by table, including added or missing records. Keep the output with the protected snapshots. Account credentials and profile data are outside this comparison.
 
 The regression fixture moves two units between records in one account and month, keeping the count and total constant. Group reconciliation remains clean for expenses, while the record check identifies both affected IDs.
+
+### Monetary input policy for migrated ledgers
+
+The live form supports two decimal places. The accepted scale-2 range is -92233720368547758.08 to 92233720368547758.07, subject to each field's existing sign constraints. Expense refunds may be negative. Inputs are accepted only when they represent an exact number of minor units. Trailing zeroes are harmless and nonzero sub-unit digits are rejected. Conversion and decoding are independent of ambient Decimal precision. Legacy ledgers continue to use their existing REAL schema. The staging rehearsal does not select a production currency or authorize rounding historical values.

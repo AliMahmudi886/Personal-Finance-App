@@ -578,6 +578,33 @@ class FinanceTest(unittest.TestCase):
         self.assertNotIn(b"9000000", page.data)
         self.assertNotIn(b"1000000", page.data)
 
+    def test_migrated_large_amount_and_refund_preserve_one_cent(self):
+        from minor_unit_rehearsal import migrate_backup
+        from models import init_db
+
+        self.sign_in(self.client, "exact-boundary")
+        migrated = self.db_path.with_name("exact.sqlite")
+        migrate_backup(self.db_path, migrated, scale=2)
+        self.enterContext(patch.dict(os.environ, FINANCE_DB_PATH=str(migrated)))
+        init_db()
+        entry = {"category": "Precision fixture", "date": "2026-01-02"}
+        for amount in ("9007199254740992.01", "-9007199254740992.00"):
+            response = self.submit(
+                self.client, "/add_expense", {**entry, "amount": amount}
+            )
+            self.assertEqual(response.status_code, 302)
+        with closing(sqlite3.connect(migrated)) as db:
+            self.assertEqual(
+                db.execute("SELECT amount_minor FROM expenses ORDER BY id").fetchall(),
+                [(900719925474099201,), (-900719925474099200,)],
+            )
+        view = self.client.get("/view_expenses")
+        self.assertIn(b"$9,007,199,254,740,992.01", view.data)
+        report = self.client.get("/?period=custom&start=2026-01-01&end=2026-01-31")
+        self.assertEqual(report.status_code, 200)
+        self.assertIn(b"$0.01", report.data)
+        self.assertIn(b"-$0.01", report.data)
+
     def test_migrated_minor_unit_ledger_through_app_routes(self):
         from datetime import date
         from decimal import Decimal

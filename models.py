@@ -2,10 +2,9 @@ import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
-from decimal import Decimal
 from hashlib import sha256
 
-from minor_unit_rehearsal import to_minor_units
+from minor_unit_rehearsal import from_minor_units, to_minor_units
 
 
 # Create a new SQLite database connection
@@ -45,7 +44,7 @@ class LedgerAmounts:
         return to_minor_units(value, 2) if self.integer else value
 
     def decode(self, value):
-        return Decimal(value).scaleb(-2) if self.integer else value
+        return from_minor_units(value, 2) if self.integer else value
 
     def rows(self, records, *positions):
         for record in records:
