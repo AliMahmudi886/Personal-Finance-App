@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from decimal import Decimal
 
 from minor_unit_rehearsal import to_minor_units
@@ -8,9 +8,19 @@ from minor_unit_rehearsal import to_minor_units
 
 # Create a new SQLite database connection
 def create_connection():
-    conn = sqlite3.connect(os.environ.get("FINANCE_DB_PATH", "personal_finance.db"))
+    conn = sqlite3.connect(
+        os.environ.get("FINANCE_DB_PATH", "personal_finance.db"), timeout=15
+    )
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+@contextmanager
+def _ledger_write():
+    with closing(create_connection()) as connection, connection:
+        # Wait for the writer slot before reading metadata or changing any rows.
+        connection.execute("BEGIN IMMEDIATE")
+        yield connection
 
 
 class LedgerAmounts:
@@ -173,7 +183,7 @@ def _save_transaction(
 
 
 def create_income(user_id, source, amount, date, *, record_id=None):
-    with closing(create_connection()) as conn, conn:
+    with _ledger_write() as conn:
         return _save_transaction(
             conn, "income", "source", user_id, source, amount, date, record_id=record_id
         )
@@ -202,7 +212,7 @@ def get_expenses_fortbl_by_user_id(user_id):
 
 
 def create_expense(user_id, category, amount, date, description, *, record_id=None):
-    with closing(create_connection()) as conn, conn:
+    with _ledger_write() as conn:
         return _save_transaction(
             conn,
             "expenses",
@@ -252,7 +262,7 @@ def get_goals_by_user_id(user_id):
 
 
 def create_goal(user_id, goal, target_amount, current_amount):
-    with closing(create_connection()) as conn, conn:
+    with _ledger_write() as conn:
         money = LedgerAmounts(conn)
         conn.execute(
             f"""
@@ -385,7 +395,7 @@ def get_goal(user_id, goal_id):
 
 
 def update_goal(user_id, goal_id, name, target, current):
-    with closing(create_connection()) as db, db:
+    with _ledger_write() as db:
         money = LedgerAmounts(db)
         result = db.execute(
             f"UPDATE goals SET goal = ?, {money.column('target_amount')} = ?, "
@@ -424,7 +434,7 @@ def get_recurring_expense(user_id, reminder_id):
 
 
 def save_recurring_expense(user_id, reminder_id, category, amount, frequency, due):
-    with closing(create_connection()) as db, db:
+    with _ledger_write() as db:
         money = LedgerAmounts(db)
         fields = (category, money.encode(amount), frequency, due, user_id)
         if reminder_id is None:

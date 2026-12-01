@@ -30,5 +30,13 @@ jobs:
       - run: ruff check app.py ml_model.py models.py overview.py forecast.py forecast_benchmark.py real_forecast_benchmark.py minor_unit_rehearsal.py app/init.py tests
       - run: ruff format --check app.py ml_model.py models.py overview.py forecast.py forecast_benchmark.py real_forecast_benchmark.py minor_unit_rehearsal.py app/init.py tests
       - run: python -m compileall -q app.py ml_model.py models.py overview.py forecast.py forecast_benchmark.py real_forecast_benchmark.py minor_unit_rehearsal.py app tests
+      - name: Repeat concurrent ledger write and restore test
+        shell: pwsh
+        run: |
+          foreach ($trial in 1..5) {
+            Write-Host "Concurrent ledger trial $trial of 5"
+            python -m unittest discover -s tests -k concurrent_expense_writes_survive_snapshot_and_restore -v
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - run: python -m unittest discover -s tests -v
       - run: python -m pip_audit --strict -r requirements.txt
