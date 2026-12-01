@@ -54,6 +54,6 @@ For two existing disposable snapshots, call reconcile_migration(backup, migrated
 
 ### Record-level reconciliation
 
-Migration checks each record's stored minor units against the conversion before removing the legacy columns. For a follow-up comparison of disposable snapshots, call reconcile_migration_rows(backup, migrated, scale=2). It compares IDs, account ownership, full dates, and monetary columns. It returns differing IDs by table, including added or missing records. Keep the output with the protected snapshots. Other fields such as descriptions are outside this comparison.
+Migration checks each record's stored minor units against the conversion before removing the legacy columns. For a follow-up comparison of disposable snapshots, call reconcile_migration_rows(backup, migrated, scale=2). It compares IDs, account ownership, full dates, monetary columns, and the financial tables' labels, descriptions, and recurrence frequency. It returns differing IDs by table, including added or missing records. Keep the output with the protected snapshots. Account credentials and profile data are outside this comparison.
 
 The regression fixture moves two units between records in one account and month, keeping the count and total constant. Group reconciliation remains clean for expenses, while the record check identifies both affected IDs.

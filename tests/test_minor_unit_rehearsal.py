@@ -335,3 +335,31 @@ class MinorUnitRehearsalTest(unittest.TestCase):
                 db.execute("SELECT date FROM expenses WHERE id = 1").fetchone(),
                 ("2026-01-01",),
             )
+
+    def test_reconciliation_checks_labels_and_descriptions(self):
+        migrate_backup(self.source, self.target, scale=2)
+        with closing(sqlite3.connect(self.target)) as db, db:
+            db.execute("UPDATE expenses SET description = 'Changed' WHERE id = 1")
+            db.execute("UPDATE income SET source = 'Changed'")
+            db.execute("UPDATE goals SET goal = 'Changed'")
+            db.execute("UPDATE recurring_expenses SET frequency = 'weekly'")
+        self.assertEqual(reconcile_migration(self.source, self.target, scale=2), {})
+        self.assertEqual(
+            reconcile_migration_rows(self.source, self.target, scale=2),
+            {"expenses": [1], "income": [1], "goals": [1], "recurring_expenses": [1]},
+        )
+
+    def test_migration_aborts_when_trigger_rewrites_description(self):
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("""
+                CREATE TRIGGER rewrite_description AFTER UPDATE ON expenses
+                WHEN NEW.id = 1
+                BEGIN
+                    UPDATE expenses SET description = 'Changed' WHERE id = NEW.id;
+                END
+            """)
+        before = self.source.read_bytes()
+        with self.assertRaisesRegex(ValueError, "expenses: record data changed"):
+            migrate_backup(self.source, self.target, scale=2)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.source.read_bytes(), before)

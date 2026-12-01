@@ -175,22 +175,29 @@ def reconcile_migration(backup, destination, *, scale):
     }
 
 
-def _amount_records(db, table, *, migrated, scale):
+def _financial_records(db, table, *, migrated, scale):
     columns = AMOUNT_COLUMNS[table]
     amounts = ", ".join(f"{column}_minor" if migrated else column for column in columns)
-    date_column = {
-        "expenses": "date",
-        "income": "date",
-        "recurring_expenses": "next_due_date",
-    }.get(table, "NULL")
-    for row_id, owner, day, *values in db.execute(
-        f"SELECT id, user_id, {date_column}, {amounts} FROM {table} ORDER BY id"
+    details = {
+        "expenses": "category, date, description",
+        "income": "source, date",
+        "goals": "goal",
+        "recurring_expenses": "category, frequency, next_due_date",
+    }[table]
+    if table == "expenses" and "description" not in {
+        row[1] for row in db.execute("PRAGMA table_info(expenses)")
+    }:
+        details = "category, date, NULL"
+    for row in db.execute(
+        f"SELECT id, user_id, {details}, {amounts} FROM {table} ORDER BY id"
     ):
+        fields = row[: -len(columns)]
+        values = row[-len(columns) :]
         if not migrated:
-            values = [to_minor_units(value, scale) for value in values]
+            values = tuple(to_minor_units(value, scale) for value in values)
         elif any(type(value) is not int for value in values):
-            raise ValueError(f"{table}, row {row_id}: amount is not an integer")
-        yield row_id, owner, day, *values
+            raise ValueError(f"{table}, row {row[0]}: amount is not an integer")
+        yield (*fields, *values)
 
 
 def _differing_rows(before, after):
@@ -217,7 +224,7 @@ def _differing_rows(before, after):
 
 
 def reconcile_migration_rows(backup, destination, *, scale):
-    """Read two disposable snapshots and report record IDs with monetary drift."""
+    """Read two disposable snapshots and report changed financial record IDs."""
     _validate_scale(scale)
     source = Path(backup).resolve(strict=True).as_uri()
     target = Path(destination).resolve(strict=True).as_uri()
@@ -237,8 +244,8 @@ def reconcile_migration_rows(backup, destination, *, scale):
             for table in AMOUNT_COLUMNS
             if (
                 differences := _differing_rows(
-                    _amount_records(before, table, migrated=False, scale=scale),
-                    _amount_records(after, table, migrated=True, scale=scale),
+                    _financial_records(before, table, migrated=False, scale=scale),
+                    _financial_records(after, table, migrated=True, scale=scale),
                 )
             )
         }
@@ -252,7 +259,9 @@ def migrate_backup(backup, destination, *, scale):
         before = _account_month_totals(connection, scale, migrated=False)
         # A trigger can change legacy rows while the integer columns are populated.
         original_records = {
-            table: list(_amount_records(connection, table, migrated=False, scale=scale))
+            table: list(
+                _financial_records(connection, table, migrated=False, scale=scale)
+            )
             for table in AMOUNT_COLUMNS
         }
         for table, columns in AMOUNT_COLUMNS.items():
@@ -275,7 +284,7 @@ def migrate_backup(backup, destination, *, scale):
                     )
         for table, columns in AMOUNT_COLUMNS.items():
             with closing(
-                _amount_records(connection, table, migrated=True, scale=scale)
+                _financial_records(connection, table, migrated=True, scale=scale)
             ) as converted:
                 if any(
                     left != right
