@@ -2,8 +2,10 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import patch
 
 from minor_unit_rehearsal import (
@@ -13,7 +15,7 @@ from minor_unit_rehearsal import (
     reconcile_migration_rows,
     restore_backup,
 )
-from models import init_db
+from models import create_expense, init_db
 
 
 class MinorUnitRehearsalTest(unittest.TestCase):
@@ -232,3 +234,46 @@ class MinorUnitRehearsalTest(unittest.TestCase):
                 "recurring_expenses": [1],
             },
         )
+
+    def test_concurrent_expense_writes_survive_snapshot_and_restore(self):
+        migrate_backup(self.source, self.target, scale=2)
+        workers = 8
+        ready = Barrier(workers, timeout=10)
+        expected = {
+            (worker % 2 + 1, f"worker-{worker}-{index}", 20 if index % 2 else -5)
+            for worker in range(workers)
+            for index in range(24)
+        }
+
+        def record_expenses(worker):
+            ready.wait()
+            for index in range(24):
+                create_expense(
+                    worker % 2 + 1,
+                    "Concurrent fixture",
+                    "0.20" if index % 2 else "-0.05",
+                    "2026-03-01",
+                    f"worker-{worker}-{index}",
+                )
+
+        with (
+            patch.dict(os.environ, FINANCE_DB_PATH=str(self.target)),
+            ThreadPoolExecutor(max_workers=workers) as pool,
+        ):
+            list(pool.map(record_expenses, range(workers)))
+
+        restore_backup(self.target, self.backup)
+        for ledger in (self.target, self.backup):
+            with closing(sqlite3.connect(ledger)) as db:
+                rows = db.execute(
+                    "SELECT user_id, description, amount_minor FROM expenses WHERE date = '2026-03-01'"
+                ).fetchall()
+                self.assertEqual(len(rows), len(expected))
+                self.assertEqual(set(rows), expected)
+                self.assertEqual(
+                    db.execute(
+                        "SELECT user_id, SUM(amount_minor) FROM expenses "
+                        "WHERE date = '2026-03-01' GROUP BY user_id ORDER BY user_id"
+                    ).fetchall(),
+                    [(1, 720), (2, 720)],
+                )
