@@ -1,6 +1,8 @@
 """Offline minor-unit migration rehearsal for disposable SQLite fixtures."""
 
+import os
 import sqlite3
+import tempfile
 from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date
@@ -28,16 +30,23 @@ def _verify(connection):
 def _copy_new(source, destination, transform=None):
     source = Path(source).resolve(strict=True)
     destination = Path(destination)
-    # Reserve a fresh path before SQLite opens it. Existing files are never overwritten.
-    destination.touch(exist_ok=False)
-    try:
+    if os.path.lexists(destination):
+        raise FileExistsError(destination)
+
+    with tempfile.TemporaryDirectory(
+        dir=destination.parent, prefix=".ledger-stage-"
+    ) as folder:
+        staged = Path(folder) / "snapshot.sqlite"
         with (
             closing(
                 sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)
             ) as original,
-            closing(sqlite3.connect(destination)) as copy,
+            closing(sqlite3.connect(staged)) as copy,
         ):
             original.backup(copy)
+            # Publish a standalone database even when the source uses WAL.
+            if copy.execute("PRAGMA journal_mode = DELETE").fetchone() != ("delete",):
+                raise ValueError("Could not finalize standalone SQLite snapshot")
             copy.execute("PRAGMA foreign_keys = ON")
             if transform is not None:
                 with copy:
@@ -46,9 +55,9 @@ def _copy_new(source, destination, transform=None):
                     _verify(copy)
             else:
                 _verify(copy)
-    except BaseException:
-        destination.unlink()
-        raise
+        # A same-volume hard link publishes the complete file without replacing
+        # a destination created by a competing process during verification.
+        os.link(staged, destination)
 
 
 def restore_backup(backup, destination):

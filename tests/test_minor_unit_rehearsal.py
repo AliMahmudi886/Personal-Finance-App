@@ -1,5 +1,7 @@
 import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -384,3 +386,50 @@ class MinorUnitRehearsalTest(unittest.TestCase):
             for value in ("0.100000000000000000000001", "-0.001", "1e-1000001"):
                 with self.assertRaisesRegex(ValueError, "requires rounding"):
                     to_minor_units(value, 2)
+
+    def test_interrupted_migration_never_exposes_unverified_destination(self):
+        before = self.source.read_bytes()
+        code = """
+import os
+import sys
+import minor_unit_rehearsal as rehearsal
+
+rehearsal._verify = lambda connection: os._exit(73)
+rehearsal.migrate_backup(sys.argv[1], sys.argv[2], scale=2)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", code, str(self.source), str(self.target)],
+            cwd=Path(__file__).resolve().parents[1],
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 73)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.source.read_bytes(), before)
+        migrate_backup(self.source, self.target, scale=2)
+        self.assertEqual(
+            reconcile_migration_rows(self.source, self.target, scale=2), {}
+        )
+
+    def test_publication_preserves_destination_created_by_another_writer(self):
+        publish = os.link
+
+        def competing_writer(staged, destination):
+            self.assertFalse(Path(destination).exists())
+            with closing(sqlite3.connect(staged)) as db:
+                self.assertEqual(
+                    db.execute("PRAGMA integrity_check").fetchone(), ("ok",)
+                )
+                self.assertEqual(
+                    db.execute("SELECT scale FROM monetary_metadata").fetchone(), (2,)
+                )
+            Path(destination).write_bytes(b"competing test output")
+            publish(staged, destination)
+
+        with (
+            patch("minor_unit_rehearsal.os.link", side_effect=competing_writer),
+            self.assertRaises(FileExistsError),
+        ):
+            migrate_backup(self.source, self.target, scale=2)
+        self.assertEqual(self.target.read_bytes(), b"competing test output")
+        self.assertEqual(list(self.target.parent.glob(".ledger-stage-*")), [])

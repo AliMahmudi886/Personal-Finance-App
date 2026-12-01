@@ -61,3 +61,7 @@ The regression fixture moves two units between records in one account and month,
 ### Monetary input policy for migrated ledgers
 
 The live form supports two decimal places. The accepted scale-2 range is -92233720368547758.08 to 92233720368547758.07, subject to each field's existing sign constraints. Expense refunds may be negative. Inputs are accepted only when they represent an exact number of minor units. Trailing zeroes are harmless and nonzero sub-unit digits are rejected. Conversion and decoding are independent of ambient Decimal precision. Legacy ledgers continue to use their existing REAL schema. The staging rehearsal does not select a production currency or authorize rounding historical values.
+
+### Publishing a verified snapshot
+
+Migration and restore build and verify a standalone database in a temporary directory next to the destination. Publication requires a filesystem that supports same-volume hard links (such as NTFS). An existing destination is preserved, including one created by a competing process during verification. A process killed before publication may leave a private .ledger-stage-* directory for an operator to inspect and remove. The final path stays absent. This rehearsal tests process interruption, not filesystem failure or power-loss durability.
