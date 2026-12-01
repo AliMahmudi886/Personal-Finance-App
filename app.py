@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from math import isfinite
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from flask import (
     Flask,
@@ -33,6 +33,7 @@ from ml_model import (
 )
 from models import (
     LedgerAmounts,
+    SubmissionConflict,
     create_connection,
     create_expense,
     create_goal,
@@ -230,7 +231,23 @@ def transaction_form(kind, record_id):
 
     template = f"add_{kind}.html"
     view = {"entry": entry, "today": date.today().isoformat()}
+    if record_id is None:
+        view["submission_id"] = uuid4().hex
     if request.method == "POST":
+        submission_id = None
+        if record_id is None:
+            raw_id = request.form.get("submission_id", "")
+            try:
+                submission_id = UUID(hex=raw_id, version=4).hex
+                if submission_id != raw_id:
+                    raise ValueError
+            except ValueError:
+                flash(
+                    "This submission could not be verified. Review the form and try again.",
+                    "danger",
+                )
+                return render_template(template, **view), 400
+            view["submission_id"] = submission_id
         try:
             label = required_label(label_field)
             amount = checked_amount(request.form.get("amount", ""))
@@ -238,17 +255,35 @@ def transaction_form(kind, record_id):
         except (InvalidOperation, ValueError):
             flash("Enter a name, a valid amount and a valid date.", "danger")
             return render_template(template, **view), 400
-        if is_expense:
-            saved = create_expense(
-                uid,
-                label,
-                amount,
-                entered_date,
-                request.form.get("description", ""),
-                record_id=record_id,
+        try:
+            if is_expense:
+                saved = create_expense(
+                    uid,
+                    label,
+                    amount,
+                    entered_date,
+                    request.form.get("description", ""),
+                    record_id=record_id,
+                    submission_id=submission_id,
+                )
+            else:
+                saved = create_income(
+                    uid,
+                    label,
+                    amount,
+                    entered_date,
+                    record_id=record_id,
+                    submission_id=submission_id,
+                )
+        except SubmissionConflict:
+            flash(
+                "This form already recorded a different transaction. Open a new form to add another.",
+                "danger",
             )
-        else:
-            saved = create_income(uid, label, amount, entered_date, record_id=record_id)
+            return render_template(template, **view), 409
+        if saved == "replayed":
+            flash(f"{kind.title()} was already recorded.", "info")
+            return redirect(url_for("view_expenses" if is_expense else "view_income"))
         if not saved:
             abort(404)
         flash(

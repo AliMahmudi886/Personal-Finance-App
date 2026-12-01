@@ -1,7 +1,9 @@
+import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
 from decimal import Decimal
+from hashlib import sha256
 
 from minor_unit_rehearsal import to_minor_units
 
@@ -56,9 +58,22 @@ class LedgerAmounts:
         return next(self.rows(cursor, *positions), None)
 
 
+class SubmissionConflict(ValueError):
+    pass
+
+
 # Initialize the database
 def init_db():
     with closing(create_connection()) as conn, conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS transaction_submissions (
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                kind TEXT NOT NULL CHECK (kind IN ('expenses', 'income')),
+                submission_id TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                PRIMARY KEY (user_id, kind, submission_id)
+            )
+        """)
         if LedgerAmounts(conn).integer:
             return
         conn.execute("""
@@ -161,11 +176,31 @@ def _save_transaction(
     *,
     description=None,
     record_id=None,
+    submission_id=None,
 ):
     money = LedgerAmounts(connection)
     fields = {label_column: label, money.column(): money.encode(amount), "date": date}
     if table == "expenses":
         fields["description"] = description
+    if record_id is None and submission_id is not None:
+        digest = sha256(
+            json.dumps(
+                (label, str(amount), date, description), ensure_ascii=True
+            ).encode("ascii")
+        ).hexdigest()
+        key = (user_id, table, submission_id)
+        receipt = connection.execute(
+            "SELECT payload_hash FROM transaction_submissions "
+            "WHERE user_id = ? AND kind = ? AND submission_id = ?",
+            key,
+        ).fetchone()
+        if receipt is not None:
+            if receipt[0] != digest:
+                raise SubmissionConflict
+            return "replayed"
+        connection.execute(
+            "INSERT INTO transaction_submissions VALUES (?, ?, ?, ?)", (*key, digest)
+        )
     if record_id is None:
         fields["user_id"] = user_id
         placeholders = ", ".join("?" for _ in fields)
@@ -182,10 +217,18 @@ def _save_transaction(
     return cursor.rowcount == 1
 
 
-def create_income(user_id, source, amount, date, *, record_id=None):
+def create_income(user_id, source, amount, date, *, record_id=None, submission_id=None):
     with _ledger_write() as conn:
         return _save_transaction(
-            conn, "income", "source", user_id, source, amount, date, record_id=record_id
+            conn,
+            "income",
+            "source",
+            user_id,
+            source,
+            amount,
+            date,
+            record_id=record_id,
+            submission_id=submission_id,
         )
 
 
@@ -211,7 +254,9 @@ def get_expenses_fortbl_by_user_id(user_id):
         return list(money.rows(rows, 3))
 
 
-def create_expense(user_id, category, amount, date, description, *, record_id=None):
+def create_expense(
+    user_id, category, amount, date, description, *, record_id=None, submission_id=None
+):
     with _ledger_write() as conn:
         return _save_transaction(
             conn,
@@ -223,6 +268,7 @@ def create_expense(user_id, category, amount, date, description, *, record_id=No
             date,
             description=description,
             record_id=record_id,
+            submission_id=submission_id,
         )
 
 

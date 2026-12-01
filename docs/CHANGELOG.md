@@ -13,3 +13,8 @@
 
 - Show the latest recorded expense as a spending reference on the existing route.
 - Index per-account expense, income and goal reads. Existing records and amount fields remain intact.
+
+## Remediation milestones
+
+- Added CI protection against tracking SQLite database files and sidecars. Documented the unresolved public main and historical exposure.
+- Added user- and transaction-type-scoped submission receipts for expense and income creation. Receipt and ledger insert commit together. Replays return existing success, differing payloads return 409, and independent forms retain separate identities. Startup adds the receipt table to either supported schema without converting amounts. Browser clients with an old form must reload to obtain a submission identifier.

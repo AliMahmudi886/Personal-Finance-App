@@ -9,6 +9,7 @@
     </header>
     <form class="account-form" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if submission_id is defined %}<input type="hidden" name="submission_id" value="{{ submission_id }}">{% endif %}
         {% block fields %}{% endblock %}
         <div class="actions entry-actions">
             <button class="ds-button primary" type="submit">{{ submit_label }}</button>

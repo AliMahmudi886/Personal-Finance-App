@@ -50,12 +50,104 @@ class FinanceTest(unittest.TestCase):
         page = client.get(form_path or path)
         token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data)
         self.assertIsNotNone(token)
-        return client.post(path, data={**data, "csrf_token": token[1].decode()})
+        submission = re.search(rb'name="submission_id" value="([^"]+)"', page.data)
+        fields = {"submission_id": submission[1].decode()} if submission else {}
+        return client.post(
+            path, data={**fields, **data, "csrf_token": token[1].decode()}
+        )
 
     def sign_in(self, client, username):
         credentials = {"username": username, "password": "test-password-example"}
         self.assertEqual(self.submit(client, "/register", credentials).status_code, 302)
         self.assertEqual(self.submit(client, "/login", credentials).status_code, 302)
+
+    def test_transaction_form_replay_conflict_and_independent_entries(self):
+        self.sign_in(self.client, "replay")
+        for path, label, table in (
+            ("/add_expense", "category", "expenses"),
+            ("/add_income", "source", "income"),
+        ):
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data)[
+                    1
+                ].decode()
+                submission = re.search(
+                    rb'name="submission_id" value="([^"]+)"', page.data
+                )[1].decode()
+                entry = {label: "Synthetic", "date": "2026-01-01", "amount": "0.10"}
+                payload = {**entry, "csrf_token": token, "submission_id": submission}
+                self.assertEqual(
+                    self.client.post(
+                        path, data={**payload, "amount": "bad"}
+                    ).status_code,
+                    400,
+                )
+                self.assertEqual(self.client.post(path, data=payload).status_code, 302)
+                replay = self.client.post(path, data=payload, follow_redirects=True)
+                self.assertIn(b"was already recorded", replay.data)
+                self.assertEqual(
+                    self.client.post(
+                        path, data={**payload, "amount": "0.20"}
+                    ).status_code,
+                    409,
+                )
+                self.assertEqual(self.submit(self.client, path, entry).status_code, 302)
+                with closing(sqlite3.connect(self.db_path)) as db:
+                    self.assertEqual(
+                        db.execute(
+                            f"SELECT amount FROM {table} ORDER BY id"
+                        ).fetchall(),
+                        [(0.1,), (0.1,)],
+                    )
+
+    def test_same_submission_racing_writers_and_failed_database_attempt(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from uuid import uuid4
+
+        from models import create_expense, get_user_by_username
+
+        self.sign_in(self.client, "race")
+        uid = get_user_by_username("race")[0]
+        ready = Barrier(8, timeout=10)
+        submission = uuid4().hex
+
+        def write(_):
+            ready.wait()
+            return create_expense(
+                uid, "Synthetic", "0.10", "2026-01-01", "", submission_id=submission
+            )
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(write, range(8)))
+        self.assertEqual(outcomes.count(True), 1)
+        self.assertEqual(outcomes.count("replayed"), 7)
+
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute(
+                "CREATE TRIGGER reject_test BEFORE INSERT ON expenses BEGIN SELECT RAISE(ABORT, 'fixture failure'); END"
+            )
+        retry = uuid4().hex
+        with self.assertRaises(sqlite3.IntegrityError):
+            create_expense(
+                uid, "Synthetic", "0.10", "2026-01-01", "", submission_id=retry
+            )
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            self.assertEqual(
+                db.execute("SELECT COUNT(*) FROM transaction_submissions").fetchone(),
+                (1,),
+            )
+            db.execute("DROP TRIGGER reject_test")
+        self.assertTrue(
+            create_expense(
+                uid, "Synthetic", "0.10", "2026-01-01", "", submission_id=retry
+            )
+        )
+        with closing(sqlite3.connect(self.db_path)) as db:
+            self.assertEqual(
+                db.execute("SELECT COUNT(*) FROM expenses").fetchone(), (2,)
+            )
 
     def test_expense_write_and_account_isolation(self):
         other = self.app.test_client()
