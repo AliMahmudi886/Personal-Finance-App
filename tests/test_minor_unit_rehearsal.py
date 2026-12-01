@@ -314,3 +314,24 @@ class MinorUnitRehearsalTest(unittest.TestCase):
                             ).fetchall(),
                             expected,
                         )
+
+    def test_migration_rejects_trigger_changes_that_preserve_monthly_totals(self):
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("""
+                CREATE TRIGGER move_expense_within_month AFTER UPDATE ON expenses
+                WHEN NEW.id = 1
+                BEGIN
+                    UPDATE expenses SET date = '2026-01-15' WHERE id = NEW.id;
+                END
+            """)
+        before = self.source.read_bytes()
+        with self.assertRaisesRegex(ValueError, "expenses: record data changed"):
+            migrate_backup(self.source, self.target, scale=2)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.source.read_bytes(), before)
+        restore_backup(self.source, self.backup)
+        with closing(sqlite3.connect(self.backup)) as db:
+            self.assertEqual(
+                db.execute("SELECT date FROM expenses WHERE id = 1").fetchone(),
+                ("2026-01-01",),
+            )

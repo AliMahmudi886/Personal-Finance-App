@@ -250,6 +250,11 @@ def migrate_backup(backup, destination, *, scale):
 
     def migrate(connection):
         before = _account_month_totals(connection, scale, migrated=False)
+        # A trigger can change legacy rows while the integer columns are populated.
+        original_records = {
+            table: list(_amount_records(connection, table, migrated=False, scale=scale))
+            for table in AMOUNT_COLUMNS
+        }
         for table, columns in AMOUNT_COLUMNS.items():
             for column in columns:
                 minor = f"{column}_minor"
@@ -269,10 +274,14 @@ def migrate_backup(backup, destination, *, scale):
                         f"UPDATE {table} SET {minor} = ? WHERE id = ?", (units, row_id)
                     )
         for table, columns in AMOUNT_COLUMNS.items():
-            original = _amount_records(connection, table, migrated=False, scale=scale)
-            converted = _amount_records(connection, table, migrated=True, scale=scale)
-            if any(left != right for left, right in zip_longest(original, converted)):
-                raise ValueError(f"{table}: record amounts changed during migration")
+            with closing(
+                _amount_records(connection, table, migrated=True, scale=scale)
+            ) as converted:
+                if any(
+                    left != right
+                    for left, right in zip_longest(original_records[table], converted)
+                ):
+                    raise ValueError(f"{table}: record data changed during migration")
             for column in columns:
                 connection.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
         connection.execute(
