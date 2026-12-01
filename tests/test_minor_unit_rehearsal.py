@@ -277,3 +277,40 @@ class MinorUnitRehearsalTest(unittest.TestCase):
                     ).fetchall(),
                     [(1, 720), (2, 720)],
                 )
+
+    def test_backup_captures_only_committed_transactions(self):
+        for journal in ("delete", "wal"):
+            with self.subTest(journal=journal):
+                ledger = self.target.with_name(f"{journal}-ledger.sqlite")
+                during = ledger.with_name(f"{journal}-during.sqlite")
+                after = ledger.with_name(f"{journal}-after.sqlite")
+                migrate_backup(self.source, ledger, scale=2)
+                with closing(sqlite3.connect(ledger)) as writer:
+                    self.assertEqual(
+                        writer.execute(f"PRAGMA journal_mode = {journal}").fetchone(),
+                        (journal,),
+                    )
+                    writer.execute("BEGIN IMMEDIATE")
+                    writer.execute("UPDATE expenses SET amount_minor = 15 WHERE id = 1")
+                    restore_backup(ledger, during)
+                    writer.execute("UPDATE expenses SET amount_minor = 15 WHERE id = 2")
+                    writer.commit()
+
+                    writer.execute("BEGIN IMMEDIATE")
+                    writer.execute("UPDATE expenses SET amount_minor = 99 WHERE id = 1")
+                    restore_backup(ledger, after)
+                    writer.rollback()
+
+                for snapshot, expected in (
+                    (during, [(10,), (20,)]),
+                    (after, [(15,), (15,)]),
+                ):
+                    recovered = snapshot.with_suffix(".restored.sqlite")
+                    restore_backup(snapshot, recovered)
+                    with closing(sqlite3.connect(recovered)) as db:
+                        self.assertEqual(
+                            db.execute(
+                                "SELECT amount_minor FROM expenses WHERE id IN (1, 2) ORDER BY id"
+                            ).fetchall(),
+                            expected,
+                        )
