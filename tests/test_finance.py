@@ -237,6 +237,62 @@ class FinanceTest(unittest.TestCase):
                     self.assertIn(label, response.data)
                 self.assertNotIn(b"Excluded", response.data)
 
+    def test_edit_returns_to_filtered_list_on_cancel_and_save(self):
+        from html import unescape
+        from urllib.parse import parse_qs, urlsplit
+
+        from models import create_expense, create_income, get_user_by_username
+
+        self.sign_in(self.client, "edit-context")
+        uid = get_user_by_username("edit-context")[0]
+        create_expense(uid, "Food", "2.50", "2026-01-03", "Tea")
+        create_income(uid, "Pay", "15.00", "2026-01-02")
+        date_filters = "start=2026-01-01&end=2026-01-31"
+        for ledger, params, entry in (
+            (
+                "expenses",
+                date_filters + "&category=Food&q=Tea",
+                {
+                    "category": "Food",
+                    "amount": "3.25",
+                    "date": "2026-01-03",
+                    "description": "Tea",
+                },
+            ),
+            (
+                "income",
+                date_filters,
+                {"source": "Pay", "amount": "16.00", "date": "2026-01-02"},
+            ),
+        ):
+            with self.subTest(ledger=ledger):
+                target = f"/view_{ledger}?{params}"
+                page = self.client.get(target)
+                link = re.search(
+                    r'href="([^"]+/edit[^"]*)">Edit</a>', page.get_data(as_text=True)
+                )
+                self.assertIsNotNone(link)
+                edit = unescape(link[1]) + "&next=https://example.com"
+                form = self.client.get(edit)
+                cancel = re.search(
+                    r'href="([^"]+)">Cancel</a>', form.get_data(as_text=True)
+                )
+                self.assertIsNotNone(cancel)
+                expected = parse_qs(urlsplit(target).query)
+                self.assertEqual(
+                    parse_qs(urlsplit(unescape(cancel[1])).query), expected
+                )
+                invalid = self.submit(self.client, edit, {**entry, "amount": "invalid"})
+                self.assertEqual(invalid.status_code, 400)
+                self.assertIn(b">Cancel</a>", invalid.data)
+                saved = self.submit(self.client, edit, entry)
+                self.assertEqual(saved.status_code, 302)
+                self.assertEqual(urlsplit(saved.location).path, f"/view_{ledger}")
+                self.assertEqual(parse_qs(urlsplit(saved.location).query), expected)
+                self.assertIn(
+                    f"${entry['amount']}".encode(), self.client.get(saved.location).data
+                )
+
     def test_income_pagination_has_stable_order_and_account_isolation(self):
         from models import create_income, get_user_by_username
 
@@ -254,12 +310,12 @@ class FinanceTest(unittest.TestCase):
         self.assertIn(b"Fixture 040", first.data)
         self.assertNotIn(b"Fixture 000", first.data)
         self.assertNotIn(b"Unrelated income", first.data)
-        self.assertEqual(first.data.count(b'/edit"'), 40)
+        self.assertEqual(first.data.count(b"/edit"), 40)
         last = self.client.get("/view_income?page=999999999999999999999")
         self.assertIn(b"Page 2 of 2", last.data)
         self.assertIn(b"Fixture 000", last.data)
         self.assertIn(b"/income/1/edit", last.data)
-        self.assertEqual(last.data.count(b'/edit"'), 1)
+        self.assertEqual(last.data.count(b"/edit"), 1)
         self.assertIn(b"Unrelated income", other.get("/view_income").data)
 
     def test_goal_and_income_forms_and_views(self):
@@ -552,7 +608,7 @@ class FinanceTest(unittest.TestCase):
             second = self.client.get(next_path)
             self.assertIn(b"Page 2 of 2", second.data)
             self.assertIn(b"2026-01-01 through 2026-01-31", second.data)
-            self.assertEqual(second.data.count(b'/edit"'), 1)
+            self.assertEqual(second.data.count(b"/edit"), 1)
             self.assertEqual(
                 self.client.get(f"/view_{ledger}?start=2026-01-01").status_code, 400
             )

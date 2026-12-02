@@ -28,7 +28,7 @@
         <table class="ledger-table">
             <thead><tr><th scope="col">Date</th><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Amount</th><th scope="col">Action</th></tr></thead>
             <tbody>{% for expense in expenses %}
-                <tr><td>{{ expense[4] }}</td><td>{{ expense[2] }}</td><td>{{ expense[5] or '' }}</td><td>{{ stored_amount(expense[3]) }}</td><td><a href="{{ url_for('add_expense', record_id=expense[0]) }}">Edit</a></td></tr>
+                <tr><td>{{ expense[4] }}</td><td>{{ expense[2] }}</td><td>{{ expense[5] or '' }}</td><td>{{ stored_amount(expense[3]) }}</td><td><a href="{{ url_for('add_expense', record_id=expense[0], page=page if page > 1 else none, start=start, end=end, q=q or none, category=category) }}">Edit</a></td></tr>
             {% endfor %}</tbody>
         </table>
     </div>

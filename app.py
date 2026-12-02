@@ -234,15 +234,27 @@ def transaction_form(kind, record_id):
     uid = session["user_id"]
     is_expense = kind == "expense"
     label_field = "category" if is_expense else "source"
+    target = "view_expenses" if is_expense else "view_income"
+    filters = {}
     entry = None
     if record_id is not None:
         get_entry = get_expense_entry if is_expense else get_income_entry
         entry = get_entry(uid, record_id)
         if entry is None:
             abort(404)
+        start, end = requested_date_range()
+        filters = {
+            "start": start,
+            "end": end,
+            "page": request.args.get("page", type=int),
+        }
+        if is_expense:
+            filters["q"] = request.args.get("q", "").strip()[:100] or None
+            filters["category"] = request.args.get("category")
 
     template = f"add_{kind}.html"
-    view = {"entry": entry, "today": date.today().isoformat()}
+    list_url = url_for(target, **filters)
+    view = {"entry": entry, "today": date.today().isoformat(), "cancel_url": list_url}
     if record_id is None:
         view["submission_id"] = uuid4().hex
     if request.method == "POST":
@@ -295,14 +307,14 @@ def transaction_form(kind, record_id):
             return render_template(template, **view), 409
         if saved == "replayed":
             flash(f"{kind.title()} was already recorded.", "info")
-            return redirect(url_for("view_expenses" if is_expense else "view_income"))
+            return redirect(list_url)
         if not saved:
             abort(404)
         flash(
             f"{kind.title()} {'updated' if record_id is not None else 'added'}!",
             "success",
         )
-        return redirect(url_for("view_expenses" if is_expense else "view_income"))
+        return redirect(list_url)
     return render_template(template, **view)
 
 

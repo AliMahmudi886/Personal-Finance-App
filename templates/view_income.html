@@ -15,7 +15,7 @@
     <div class="table-scroll" tabindex="0" role="region" aria-label="Income records">
         <table class="ledger-table">
             <thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col">Amount</th><th scope="col">Action</th></tr></thead>
-            <tbody>{% for record in income %}<tr><td>{{ record[4] }}</td><td>{{ record[2] }}</td><td>{{ stored_amount(record[3]) }}</td><td><a href="{{ url_for('add_income', record_id=record[0]) }}">Edit</a></td></tr>{% endfor %}</tbody>
+            <tbody>{% for record in income %}<tr><td>{{ record[4] }}</td><td>{{ record[2] }}</td><td>{{ stored_amount(record[3]) }}</td><td><a href="{{ url_for('add_income', record_id=record[0], page=page if page > 1 else none, start=start, end=end) }}">Edit</a></td></tr>{% endfor %}</tbody>
         </table>
     </div>
     {% if pages > 1 %}

@@ -13,7 +13,7 @@
         {% block fields %}{% endblock %}
         <div class="actions entry-actions">
             <button class="ds-button primary" type="submit">{{ submit_label }}</button>
-            <a class="ds-button" href="{{ url_for(cancel_endpoint) }}">Cancel</a>
+            <a class="ds-button" href="{{ cancel_url if cancel_url is defined else url_for(cancel_endpoint) }}">Cancel</a>
         </div>
     </form>
 </section>
