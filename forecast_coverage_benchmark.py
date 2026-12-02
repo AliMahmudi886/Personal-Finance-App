@@ -18,7 +18,9 @@ from real_forecast_benchmark import (
 
 def evaluate(monthly):
     tested = accounts = 0
-    results = {name: [0, 0, 0, 0, 0] for name in ("Current", "Adjusted rank")}
+    results = {
+        name: [0, 0, 0, 0, 0] for name in ("Current", "Midpoint", "Adjusted rank")
+    }
     for account, months in monthly.items():
         if account_partition(account) != "test":
             continue
@@ -45,9 +47,11 @@ def evaluate(monthly):
                     account_tested += 1
                     ordered = sorted(eligible)
                     adjusted_rank = (4 * (len(ordered) + 1) + 4) // 5
+                    adjusted_radius = ordered[adjusted_rank - 1]
                     for name, width_radius in (
                         ("Current", radius),
-                        ("Adjusted rank", ordered[adjusted_rank - 1]),
+                        ("Midpoint", (radius + adjusted_radius) / 2),
+                        ("Adjusted rank", adjusted_radius),
                     ):
                         lower, upper = estimate - width_radius, estimate + width_radius
                         actual = run[target]

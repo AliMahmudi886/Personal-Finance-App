@@ -252,3 +252,13 @@ Both methods were replayed on the same 32,139 Berka account-months. For n settle
 | Adjusted rank | 27,340 | 85.07% | 2,244 | 2,555 | 38,841.78 | 52,826.67 |
 
 The candidate widened the average range by 30.78% and increased mean interval score by 4.93%. This exploratory comparison reuses the previously reported test cohort. The production interval keeps the current rule.
+
+### Midpoint experiment
+
+The midpoint candidate averages the two radii at each forecast origin. It uses the same point forecasts and settled residuals as both comparators on the same 32,139 Berka account-months.
+
+| Method | Inside | Coverage | Below | Above | Mean width (CZK) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Midpoint | 26,396 | 82.13% | 2,726 | 3,017 | 34,271.04 | 50,892.51 |
+
+Compared with the current method, midpoint covered 1,460 additional account-months. Its average width increased by 15.39% and its interval score increased by 1.09%. This is an exploratory result on a reused cohort. The production interval keeps the current rule.
