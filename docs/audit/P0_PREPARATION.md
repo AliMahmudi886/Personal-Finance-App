@@ -65,3 +65,7 @@ The live form supports two decimal places. The accepted scale-2 range is -922337
 ### Publishing a verified snapshot
 
 Migration and restore build and verify a standalone database in a temporary directory next to the destination. Publication requires a filesystem that supports same-volume hard links (such as NTFS). An existing destination is preserved, including one created by a competing process during verification. A process killed before publication may leave a private .ledger-stage-* directory for an operator to inspect and remove. The final path stays absent. This rehearsal tests process interruption, not filesystem failure or power-loss durability.
+
+The migration streams the original and migrated rows in ID order from two connections. It pins the source read transaction before creating the copy, so reconciliation uses exactly that snapshot even if a concurrent WAL writer commits afterward. Use a disposable snapshot as the source. A long-lived source read can retain WAL frames or delay writers on rollback-journal databases. Account/month totals still allocate per group.
+
+In a local Windows rehearsal with 25,000 synthetic expenses, Python allocations tracked by tracemalloc peaked at 6.73 MiB before streaming and 0.12 MiB afterward. Single-run migration time was 3.61 s and 3.34 s respectively. Native SQLite memory and production load were outside this measurement.

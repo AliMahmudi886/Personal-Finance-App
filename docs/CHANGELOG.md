@@ -20,3 +20,4 @@
 - Added user- and transaction-type-scoped submission receipts for expense and income creation. Receipt and ledger insert commit together. Replays return existing success, differing payloads return 409, and independent forms retain separate identities. Startup adds the receipt table to either supported schema without converting amounts. Browser clients with an old form must reload to obtain a submission identifier.
 - Made minor-unit conversion independent of the caller's Decimal context and verified full SQLite bounds and a one-cent residual after a large offsetting refund.
 - Publish migration and restore snapshots only after verification, preserving pre-existing destinations and keeping partial results away from the destination path on process interruption.
+- Stream migration reconciliation against the same pinned SQLite snapshot used to create the target, reducing Python memory while preserving per-row checks.

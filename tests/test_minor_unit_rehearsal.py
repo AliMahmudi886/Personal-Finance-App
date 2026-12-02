@@ -433,3 +433,35 @@ rehearsal.migrate_backup(sys.argv[1], sys.argv[2], scale=2)
             migrate_backup(self.source, self.target, scale=2)
         self.assertEqual(self.target.read_bytes(), b"competing test output")
         self.assertEqual(list(self.target.parent.glob(".ledger-stage-*")), [])
+
+    def test_migration_reconciles_against_pinned_wal_snapshot(self):
+        import minor_unit_rehearsal as rehearsal
+
+        compare = rehearsal._account_month_totals
+        with closing(sqlite3.connect(self.source)) as writer:
+            self.assertEqual(
+                writer.execute("PRAGMA journal_mode = WAL").fetchone(), ("wal",)
+            )
+
+            def commit_during_migration(db, scale, *, migrated):
+                if not migrated:
+                    with writer:
+                        writer.execute("UPDATE expenses SET amount = 5 WHERE id = 1")
+                return compare(db, scale, migrated=migrated)
+
+            with patch.object(
+                rehearsal, "_account_month_totals", side_effect=commit_during_migration
+            ):
+                migrate_backup(self.source, self.target, scale=2)
+            self.assertEqual(
+                writer.execute("SELECT amount FROM expenses WHERE id = 1").fetchone(),
+                (5.0,),
+            )
+
+        with closing(sqlite3.connect(self.target)) as converted:
+            self.assertEqual(
+                converted.execute(
+                    "SELECT amount_minor FROM expenses WHERE id = 1"
+                ).fetchone(),
+                (10,),
+            )

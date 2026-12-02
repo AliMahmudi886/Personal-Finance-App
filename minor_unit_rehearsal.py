@@ -43,6 +43,10 @@ def _copy_new(source, destination, transform=None):
             ) as original,
             closing(sqlite3.connect(staged)) as copy,
         ):
+            if transform is not None:
+                # Pin the source snapshot used for both the copy and reconciliation.
+                original.execute("BEGIN")
+                original.execute("PRAGMA schema_version").fetchone()
             original.backup(copy)
             # Publish a standalone database even when the source uses WAL.
             if copy.execute("PRAGMA journal_mode = DELETE").fetchone() != ("delete",):
@@ -51,7 +55,7 @@ def _copy_new(source, destination, transform=None):
             if transform is not None:
                 with copy:
                     copy.execute("BEGIN IMMEDIATE")
-                    transform(copy)
+                    transform(original, copy)
                     _verify(copy)
             else:
                 _verify(copy)
@@ -270,15 +274,8 @@ def migrate_backup(backup, destination, *, scale):
     """Create an offline copy with integer amount columns; reject implicit rounding."""
     _validate_scale(scale)
 
-    def migrate(connection):
-        before = _account_month_totals(connection, scale, migrated=False)
-        # A trigger can change legacy rows while the integer columns are populated.
-        original_records = {
-            table: list(
-                _financial_records(connection, table, migrated=False, scale=scale)
-            )
-            for table in AMOUNT_COLUMNS
-        }
+    def migrate(source, connection):
+        before = _account_month_totals(source, scale, migrated=False)
         for table, columns in AMOUNT_COLUMNS.items():
             for column in columns:
                 minor = f"{column}_minor"
@@ -298,12 +295,16 @@ def migrate_backup(backup, destination, *, scale):
                         f"UPDATE {table} SET {minor} = ? WHERE id = ?", (units, row_id)
                     )
         for table, columns in AMOUNT_COLUMNS.items():
-            with closing(
-                _financial_records(connection, table, migrated=True, scale=scale)
-            ) as converted:
+            with (
+                closing(
+                    _financial_records(source, table, migrated=False, scale=scale)
+                ) as original,
+                closing(
+                    _financial_records(connection, table, migrated=True, scale=scale)
+                ) as converted,
+            ):
                 if any(
-                    left != right
-                    for left, right in zip_longest(original_records[table], converted)
+                    left != right for left, right in zip_longest(original, converted)
                 ):
                     raise ValueError(f"{table}: record data changed during migration")
             for column in columns:
