@@ -7,6 +7,9 @@ from hashlib import sha256
 
 from minor_unit_rehearsal import from_minor_units, to_minor_units
 
+# Covers the exponent range of finite SQLite REAL values, plus room for sums.
+LEDGER_SUM_PRECISION = 660
+
 
 # Create a new SQLite database connection
 def create_connection():
@@ -256,7 +259,7 @@ def _ledger_page_totals(db, money, table, where, values):
         return count, None
     count, subtotal = 0, Decimal(0)
     rows = db.execute(f"SELECT {money.column()} FROM {table} {where}", values)
-    with localcontext(Context(prec=660)):
+    with localcontext(Context(prec=LEDGER_SUM_PRECISION)):
         for count, (value,) in enumerate(rows, start=1):
             if subtotal is None:
                 continue

@@ -16,7 +16,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import MinMaxScaler
 from textblob import TextBlob
 
-from models import create_connection, expense_history
+from models import LEDGER_SUM_PRECISION, create_connection, expense_history
 
 CLUSTER_EXPENSE_LIMIT = 500
 
@@ -56,7 +56,10 @@ def monthly_expenses(user_id):
     previous_date = None
     try:
         # Keep enough digits for sums across the legacy binary64 exponent range.
-        with localcontext(Context(prec=660)), closing(create_connection()) as db:
+        with (
+            localcontext(Context(prec=LEDGER_SUM_PRECISION)),
+            closing(create_connection()) as db,
+        ):
             for entered_date, value in expense_history(db, user_id):
                 if entered_date != previous_date or previous_date is None:
                     day = date.fromisoformat(entered_date)

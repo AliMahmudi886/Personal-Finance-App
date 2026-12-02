@@ -640,6 +640,28 @@ class FinanceTest(unittest.TestCase):
             filtered.data,
         )
 
+    def test_legacy_report_and_drilldown_preserve_small_amount_after_large_refund(self):
+        from decimal import Decimal
+
+        from models import create_expense, get_user_by_username
+        from overview import financial_overview
+
+        self.sign_in(self.client, "report-precision")
+        uid = get_user_by_username("report-precision")[0]
+        for amount in ("1e300", "0.01", "-1e300"):
+            create_expense(uid, "Fixture", amount, "2026-01-03", "")
+        result = financial_overview(uid, "2026-01-01", "2026-01-31")
+        self.assertEqual(result["expenses"], Decimal("0.01"))
+        self.assertEqual(result["cash_flow"], Decimal("-0.01"))
+        self.assertEqual(result["categories"], [("Fixture", Decimal("0.01"))])
+        self.assertEqual(result["trend"][0][3][1], (Decimal("0.01"), 100.0))
+        page = self.client.get("/?period=custom&start=2026-01-01&end=2026-01-31")
+        self.assertIn(b"-$0.01", page.data)
+        details = self.client.get("/view_expenses?start=2026-01-01&end=2026-01-31")
+        self.assertRegex(
+            details.data, rb"Net expenses matching filters</strong>\s+\$0\.01"
+        )
+
     def test_category_drilldown_keeps_refunds_and_matches_category_exactly(self):
         from html import unescape
 

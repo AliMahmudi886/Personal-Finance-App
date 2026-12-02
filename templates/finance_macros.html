@@ -8,7 +8,7 @@
     {% if hint %}<small id="{{ name }}-hint">{{ hint }}</small>{% endif %}
 </div>
 {% endmacro %}
-{% macro money(value) %}{{ '-$' if value < 0 else '$' }}{{ '{:,.2f}'.format(value|abs) }}{% endmacro %}
+{% macro money(value) %}{{ '-$' if value < 0 else '$' }}{{ '{:,.2f}'.format(value).lstrip('-') }}{% endmacro %}
 {% macro stored_amount(value) %}{% if value is number and value * 0 == 0 %}{{ money(value) }}{% else %}{{ value }}{% endif %}{% endmacro %}
 
 {% macro ledger_date_filter(endpoint, start, end, query=none, category=none) %}
