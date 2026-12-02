@@ -27,6 +27,20 @@ class Forecast:
     wape: Decimal | None
     typical_error: Decimal | None
 
+    @property
+    def error_reduction(self):
+        if not self.baseline_error:
+            return None
+        return (self.baseline_error - self.mean_error) / self.baseline_error * 100
+
+    def chart_rows(self):
+        points = [*self.history[-12:], (self.target, self.amount)]
+        scale = max((abs(value) for _, value in points), default=Decimal(0))
+        return [
+            (period, value, round(abs(value) / scale * 100, 2) if scale else 0)
+            for period, value in points
+        ]
+
 
 def month_index(day):
     return day.year * 12 + day.month - 1

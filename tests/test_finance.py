@@ -805,6 +805,9 @@ class FinanceTest(unittest.TestCase):
         page = self.client.get("/predict_expenses")
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"expenseChart", page.data)
+        self.assertIn(b"width: 100.00%", page.data)
+        self.assertIn(b"The baseline had zero error.", page.data)
+        self.assertNotIn(b"cdn.jsdelivr.net/npm/chart.js", page.data)
         self.assertIn(b"$37.50", page.data)
         self.assertIn(
             f"Its estimate for {month_label(current + 1)} is $37.50.".encode(),

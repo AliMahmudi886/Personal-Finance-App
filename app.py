@@ -24,7 +24,7 @@ from flask_bcrypt import Bcrypt
 from flask_wtf.csrf import CSRFProtect
 from PIL import Image
 
-from forecast import MIN_HISTORY, forecast_for_user, month_index, month_label
+from forecast import MIN_HISTORY, forecast_for_user
 from ml_model import (
     CLUSTER_EXPENSE_LIMIT,
     InvalidExpenseHistory,
@@ -611,19 +611,9 @@ def predict_expenses():
                     "Enter an adjustment with no more than two decimal places."
                 )
 
-    chart = None
-    if forecast is not None:
-        history = forecast.history[-24:]
-        chart = {
-            "labels": [label for label, _ in history]
-            + [month_label(month_index(today)), forecast.target],
-            "actual": [float(value) for _, value in history] + [None, None],
-            "estimate": [None] * (len(history) + 1) + [float(forecast.amount)],
-        }
     return render_template(
         "predict_expenses.html",
         forecast=forecast,
-        chart=chart,
         closed_count=closed_count,
         minimum=MIN_HISTORY,
         scenario=scenario,

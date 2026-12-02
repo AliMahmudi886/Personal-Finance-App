@@ -3,8 +3,15 @@
 {% block title %}Expense forecast{% endblock %}
 {% block main_class %} forecast-main{% endblock %}
 {% block content %}
-<header class="overview-header">
+<header class="overview-header forecast-header">
     <div><h1>Expense forecast</h1><p>Estimate net expenses for the next calendar month from completed months of your ledger.</p></div>
+    {% if forecast %}
+    <div class="forecast-headline">
+        <h2>Estimated expenses · {{ forecast.target }}</h2>
+        <p>{{ money(forecast.amount) }}</p>
+        <small>{{ forecast.method }} · {{ forecast.history|length }} completed months</small>
+    </div>
+    {% endif %}
     <a class="ds-button" href="{{ url_for('view_expenses') }}">View expenses</a>
 </header>
 {% if scenario_error %}<p class="surface notice" role="alert">{{ scenario_error }}</p>{% endif %}
@@ -17,10 +24,6 @@
 </section>
 {% else %}
 <section class="metric-grid" aria-label="Forecast and backtest">
-    <article class="surface metric cash-flow">
-        <h2>Estimated expenses · {{ forecast.target }}</h2><p>{{ money(forecast.amount) }}</p>
-        <small>{{ forecast.method }} · {{ forecast.history|length }} completed months</small>
-    </article>
     <article class="surface metric">
         <h2>Mean absolute error</h2><p>{{ money(forecast.mean_error) }}</p>
         <small>{{ forecast.backtest|length }} backtested months{% if forecast.wape is not none %} · {{ '{:,.1f}'.format(forecast.wape) }}% of total absolute spending{% endif %}</small>
@@ -28,6 +31,18 @@
     <article class="surface metric">
         <h2>Baseline error</h2><p>{{ money(forecast.baseline_error) }}</p>
         <small>Mean absolute error when repeating the last closed month. Its estimate for {{ forecast.target }} is {{ money(forecast.history[-1][1]) }}.</small>
+    </article>
+    <article class="surface metric">
+        <h2>Compared with baseline</h2>
+        {% set reduction = forecast.error_reduction %}
+        {% if reduction is none %}
+        <p>—</p><small>The baseline had zero error.</small>
+        {% elif reduction == 0 %}
+        <p>Tied</p><small>Same mean absolute error over the tested months.</small>
+        {% else %}
+        <p>{{ '{:,.1f}'.format(reduction|abs) }}%</p>
+        <small>{{ 'Lower' if reduction > 0 else 'Higher' }} mean absolute error over the tested months.</small>
+        {% endif %}
     </article>
 </section>
 <section class="surface overview-panel scenario-panel" aria-labelledby="scenario-title">
@@ -51,11 +66,19 @@
 {% endif %}
 <section class="surface overview-panel">
     <h2>Recorded expenses and estimate</h2>
-    <p class="muted">The month in progress is left blank. Refunds reduce net expenses.</p>
+    <p class="muted">Up to 12 completed months and the next month’s estimate. The current month is excluded. Refunds reduce net expenses.</p>
     {% if forecast.typical_error is not none %}
     <p class="section-note">Historical error reference: <strong>±{{ money(forecast.typical_error) }}</strong>. This is the 80th percentile of past absolute errors, with {{ forecast.backtest|length }} observations.</p>
     {% endif %}
-    <canvas id="expenseChart" role="img" aria-label="Recorded expenses and the forecast. Values are available in the table below."></canvas>
+    <ul class="forecast-chart" id="expenseChart" aria-label="Recorded expenses and forecast">
+        {% for period, value, width in forecast.chart_rows() %}
+        <li class="{{ 'forecast-estimate' if loop.last else '' }}">
+            <time datetime="{{ period }}">{{ period }}</time>
+            <span class="forecast-chart-track{% if value < 0 %} is-negative{% endif %}" aria-hidden="true"><span style="width: {{ width }}%"></span></span>
+            <strong>{% if loop.last %}<span class="sr-only">Estimated </span>{% endif %}{{ money(value) }}</strong>
+        </li>
+        {% endfor %}
+    </ul>
     <details class="cluster-group"><summary>View monthly values</summary>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Forecast values">
             <table class="ledger-table"><thead><tr><th scope="col">Period</th><th scope="col">Amount</th></tr></thead>
@@ -75,28 +98,5 @@
         </div>
     </details>
 </section>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    if (typeof Chart !== 'undefined') {
-        const data = {{ chart | tojson }};
-        new Chart(document.getElementById('expenseChart'), {
-            type: 'line',
-            data: {
-                labels: data.labels,
-                datasets: [
-                    { label: 'Recorded', data: data.actual, borderColor: '#17634e', backgroundColor: '#17634e' },
-                    { label: 'Estimate', data: data.estimate, borderColor: '#91602a', backgroundColor: '#91602a', pointRadius: 6 }
-                ]
-            },
-            options: {
-                responsive: true,
-                animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 250 },
-                scales: { y: { title: { display: true, text: 'Net expenses ($)' } } }
-            }
-        });
-    } else {
-        document.getElementById('expenseChart').hidden = true;
-    }
-</script>
 {% endif %}
 {% endblock %}

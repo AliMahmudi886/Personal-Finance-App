@@ -634,3 +634,54 @@ body {
 
     .finance-flash { animation: finance-enter 430ms cubic-bezier(.16, 1, .3, 1) both; }
 }
+
+.app-main > .overview-header {
+    border-left-color: #698680;
+    border-radius: 20px;
+}
+.app-main > .forecast-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border: 0;
+    background: linear-gradient(115deg, #152527, #233c3c);
+    color: #f4fbf6;
+}
+.forecast-header > div:first-child { grid-column: 1 / -1; }
+.forecast-header > div:first-child p,
+.forecast-headline small { color: #d3e4de; }
+.forecast-headline h2 { font-size: 1rem; margin-bottom: .35rem; }
+.forecast-headline p {
+    color: inherit;
+    font-size: clamp(2.1rem, 6vw, 4rem);
+    font-weight: 750;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+}
+.forecast-chart { list-style: none; padding: 0; margin: 1rem 0; }
+.forecast-chart li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) minmax(4rem, auto);
+    align-items: center;
+    gap: clamp(.35rem, 1.5vw, .9rem);
+    padding: .45rem .6rem;
+    font-variant-numeric: tabular-nums;
+}
+.forecast-chart strong { text-align: right; overflow-wrap: anywhere; }
+.forecast-chart-track { height: .55rem; background: #e8efec; border-radius: 1rem; }
+.forecast-chart-track > span { display: block; height: 100%; background: #518375; border-radius: inherit; }
+.forecast-chart-track.is-negative > span { background: #966b52; }
+.forecast-chart .forecast-estimate { background: #e9f1ee; border-radius: 10px; }
+.forecast-estimate .forecast-chart-track > span { background: #294d48; }
+.forecast-main > .forecast-header { animation: none; }
+
+@media (max-width: 520px) {
+    .app-main > .forecast-header { grid-template-columns: minmax(0, 1fr); }
+    .forecast-header > .ds-button { justify-self: start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .forecast-chart-track > span {
+        transform-origin: left center;
+        animation: finance-meter 620ms ease-out both;
+    }
+}
