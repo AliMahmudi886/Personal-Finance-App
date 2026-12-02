@@ -23,6 +23,19 @@ def history_for(values):
 
 
 class ForecastTest(unittest.TestCase):
+    def test_range_coverage_skips_open_month_and_current_error(self):
+        forecast = build_forecast(history_for([100] * MIN_HISTORY), date(2026, 8, 1))
+        errors = [1] * 7 + [9, 9, 5]
+        backtest = [
+            (period, Decimal(100), Decimal(100 + error), Decimal(100))
+            for (period, _), error in zip(
+                history_for([100] * len(errors)), errors, strict=True
+            )
+        ]
+        self.assertEqual(
+            replace(forecast, backtest=backtest).historical_range_coverage(), (0, 1)
+        )
+
     def test_tolerance_summary_includes_boundary_and_excludes_zero_actual(self):
         forecast = build_forecast(history_for([100] * MIN_HISTORY), date(2026, 8, 1))
         forecast = replace(

@@ -125,6 +125,12 @@
 <section class="surface overview-panel forecast-accuracy" aria-labelledby="accuracy-title">
     <h2 id="accuracy-title">Forecast accuracy by month</h2>
     <p class="muted">Each bar shows how far the estimate was from the recorded amount. Shorter is better.</p>
+    {% set range_hits, range_tests = forecast.historical_range_coverage() %}
+    {% if range_tests %}
+    <p class="section-note"><strong>Historical range coverage:</strong> {{ range_hits }} of {{ range_tests }} months. Each range uses at least eight earlier errors from months already closed when the forecast was issued.</p>
+    {% else %}
+    <p class="section-note">There are too few completed tests to measure historical range coverage.</p>
+    {% endif %}
     {% set tolerance_rows, eligible = forecast.tolerance_summary() %}
     {% if eligible %}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Forecasts within each error tolerance">

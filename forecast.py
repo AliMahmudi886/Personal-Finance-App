@@ -14,6 +14,12 @@ MAX_TEST_MONTHS = 12
 MIN_SELECTION_MONTHS = 3
 
 
+def historical_error_radius(errors):
+    if len(errors) < 8:
+        return None
+    return sorted(errors)[(4 * len(errors) + 4) // 5 - 1]
+
+
 @dataclass(frozen=True)
 class Forecast:
     target: str
@@ -38,6 +44,17 @@ class Forecast:
         if self.typical_error is None:
             return None
         return self.amount - self.typical_error, self.amount + self.typical_error
+
+    def historical_range_coverage(self):
+        errors = [abs(estimate - actual) for _, actual, estimate, _ in self.backtest]
+        covered = tested = 0
+        # The month immediately before each target was still open at issuance.
+        for index in range(HORIZON - 1, len(errors)):
+            radius = historical_error_radius(errors[: index - HORIZON + 1])
+            if radius is not None:
+                tested += 1
+                covered += errors[index] <= radius
+        return covered, tested
 
     def tolerance_summary(self):
         errors = [
@@ -299,9 +316,7 @@ def build_forecast(history, today):
     actual_volume = sum(abs(actual) for _, actual, _, _ in backtest)
     method, amount = select_method(values)
     # A small sample is not enough to display an empirical spread.
-    typical_error = (
-        sorted(errors)[(4 * len(errors) + 4) // 5 - 1] if len(errors) >= 8 else None
-    )
+    typical_error = historical_error_radius(errors)
     return Forecast(
         target=month_label(month_index(today) + 1),
         history=history,
