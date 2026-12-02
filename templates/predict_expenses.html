@@ -118,6 +118,17 @@
 <section class="surface overview-panel forecast-accuracy" aria-labelledby="accuracy-title">
     <h2 id="accuracy-title">Forecast accuracy by month</h2>
     <p class="muted">Each bar shows how far the estimate was from the recorded amount. Shorter is better.</p>
+    {% set model_hits, baseline_hits, eligible = forecast.within_ten_percent() %}
+    {% if eligible %}
+    <dl class="trend-comparison">
+        <div><dt>Model within 10%</dt><dd>{{ model_hits }} of {{ eligible }} months</dd></div>
+        <div><dt>Baseline within 10%</dt><dd>{{ baseline_hits }} of {{ eligible }} months</dd></div>
+    </dl>
+    {% endif %}
+    {% if eligible < forecast.backtest|length %}
+    <p class="muted">{{ forecast.backtest|length - eligible }} zero-spend months excluded from the percentage comparison. Their dollar errors are shown below.</p>
+    {% endif %}
+    <p class="muted">These are historical results. The upcoming month's error can only be measured after it closes.</p>
     <div class="accuracy-legend"><span>Model error</span><span>Baseline error</span></div>
     <ul class="accuracy-chart">
         {% for period, model, base, model_width, base_width in forecast.backtest_chart() %}
