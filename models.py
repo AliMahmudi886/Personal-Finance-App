@@ -237,22 +237,31 @@ def create_income(user_id, source, amount, date, *, record_id=None, submission_i
         )
 
 
-def get_income_page(user_id, page):
+def _ledger_page_filter(user_id, start, end):
+    if start is None:
+        return "WHERE user_id = ?", [user_id]
+    return "WHERE user_id = ? AND date BETWEEN ? AND ?", [
+        user_id,
+        start.isoformat(),
+        end.isoformat(),
+    ]
+
+
+def get_income_page(user_id, page, *, start=None, end=None):
     size = 40
+    where, values = _ledger_page_filter(user_id, start, end)
     with closing(create_connection()) as db:
         db.execute("BEGIN")
         money = LedgerAmounts(db)
-        total = db.execute(
-            "SELECT count(*) FROM income WHERE user_id = ?", (user_id,)
-        ).fetchone()[0]
+        total = db.execute(f"SELECT count(*) FROM income {where}", values).fetchone()[0]
         pages = max(1, (total + size - 1) // size)
         page = min(page, pages)
         rows = list(
             money.rows(
                 db.execute(
                     f"SELECT id, user_id, source, {money.column()}, date FROM income "
-                    "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ? OFFSET ?",
-                    (user_id, size, (page - 1) * size),
+                    f"{where} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?",
+                    (*values, size, (page - 1) * size),
                 ),
                 3,
             )
@@ -420,10 +429,9 @@ def get_latest_expense(user_id):
         )
 
 
-def get_expense_page(user_id, query, page):
+def get_expense_page(user_id, query, page, *, start=None, end=None):
     size = 40
-    where = "WHERE user_id = ?"
-    values = [user_id]
+    where, values = _ledger_page_filter(user_id, start, end)
     if query:
         where += " AND (instr(lower(category), lower(?)) > 0 OR instr(lower(description), lower(?)) > 0)"
         values.extend((query, query))

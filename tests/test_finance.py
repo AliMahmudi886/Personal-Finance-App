@@ -484,6 +484,50 @@ class FinanceTest(unittest.TestCase):
             400,
         )
 
+    def test_overview_drilldown_keeps_range_on_search_and_pagination(self):
+        from html import unescape
+
+        from models import create_expense, create_income, get_user_by_username
+
+        self.sign_in(self.client, "drilldown")
+        uid = get_user_by_username("drilldown")[0]
+        for index in range(41):
+            create_income(uid, f"Salary {index}", "1.25", "2026-01-31")
+            create_expense(uid, f"Travel {index}", "0.75", "2026-01-01", "")
+        create_income(uid, "Excluded salary", "100", "2026-02-01")
+        create_expense(uid, "Travel excluded", "99", "2025-12-31", "")
+        overview = self.client.get("/?period=custom&start=2026-01-01&end=2026-01-31")
+        self.assertIn(b"$51.25", overview.data)
+        self.assertIn(b"$30.75", overview.data)
+        for ledger in ("income", "expenses"):
+            url = re.search(
+                rf'href="(/view_{ledger}\?start=[^"]+)"',
+                overview.get_data(as_text=True),
+            )
+            self.assertIsNotNone(url)
+            filtered = unescape(url[1])
+            self.assertIn("end=2026-01-31", filtered)
+            page = self.client.get(
+                filtered + ("&q=Travel" if ledger == "expenses" else "")
+            )
+            self.assertIn(b"41 records", page.data)
+            self.assertNotIn(b"Excluded salary", page.data)
+            self.assertNotIn(b"Travel excluded", page.data)
+            next_url = re.search(
+                r'href="([^"]+)" rel="next"', page.get_data(as_text=True)
+            )
+            self.assertIsNotNone(next_url)
+            next_path = unescape(next_url[1])
+            if ledger == "expenses":
+                self.assertIn("q=Travel", next_path)
+            second = self.client.get(next_path)
+            self.assertIn(b"Page 2 of 2", second.data)
+            self.assertIn(b"2026-01-01 through 2026-01-31", second.data)
+            self.assertEqual(second.data.count(b'/edit"'), 1)
+            self.assertEqual(
+                self.client.get(f"/view_{ledger}?start=2026-01-01").status_code, 400
+            )
+
     def test_expense_search_and_page_boundary(self):
         from models import create_expense, get_user_by_username
 

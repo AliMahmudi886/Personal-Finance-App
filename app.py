@@ -131,6 +131,19 @@ def load_user():
         session.clear()
 
 
+def requested_date_range(*, required=False):
+    if not required and "start" not in request.args and "end" not in request.args:
+        return None, None
+    try:
+        start = date.fromisoformat(request.args.get("start", ""))
+        end = date.fromisoformat(request.args.get("end", ""))
+    except ValueError:
+        abort(400, description="Enter both dates in the reporting range.")
+    if not 0 <= (end - start).days <= 730:
+        abort(400, description="Choose a date range up to 731 days.")
+    return start, end
+
+
 @app.route("/")
 def home():
     if not g.user:
@@ -146,13 +159,7 @@ def home():
     elif period == "year":
         start = today.replace(month=1, day=1)
     elif period == "custom":
-        try:
-            start = date.fromisoformat(request.args.get("start", ""))
-            end = date.fromisoformat(request.args.get("end", ""))
-        except ValueError:
-            abort(400, description="Enter both dates in the reporting range.")
-        if not 0 <= (end - start).days <= 730:
-            abort(400, description="Choose a date range up to 731 days.")
+        start, end = requested_date_range(required=True)
     report = None
     report_error = False
     try:
@@ -302,8 +309,11 @@ def view_expenses():
     if "user_id" not in session:
         return redirect(url_for("login"))
     query = request.args.get("q", "").strip()[:100]
+    start, end = requested_date_range()
     page = max(request.args.get("page", 1, type=int), 1)
-    expenses, page, pages, total = get_expense_page(g.user["id"], query, page)
+    expenses, page, pages, total = get_expense_page(
+        g.user["id"], query, page, start=start, end=end
+    )
     return render_template(
         "view_expenses.html",
         expenses=expenses,
@@ -311,6 +321,8 @@ def view_expenses():
         page=page,
         pages=pages,
         total=total,
+        start=start,
+        end=end,
     )
 
 
@@ -535,10 +547,19 @@ def view_income():
     if "user_id" not in session:
         return redirect(url_for("login"))
 
+    start, end = requested_date_range()
     page = max(request.args.get("page", 1, type=int), 1)
-    income, page, pages, total = get_income_page(session["user_id"], page)
+    income, page, pages, total = get_income_page(
+        session["user_id"], page, start=start, end=end
+    )
     return render_template(
-        "view_income.html", income=income, page=page, pages=pages, total=total
+        "view_income.html",
+        income=income,
+        page=page,
+        pages=pages,
+        total=total,
+        start=start,
+        end=end,
     )
 
 
