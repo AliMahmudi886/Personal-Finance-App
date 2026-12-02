@@ -685,3 +685,61 @@ body {
         animation: finance-meter 620ms ease-out both;
     }
 }
+
+.planning-hub { margin-block: 1.65rem; }
+.planning-hub h2 { font-size: 1.4rem; margin-bottom: .85rem; }
+.planning-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: .75rem;
+}
+.planning-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .85rem;
+    padding: 1.05rem;
+    border: 1px solid #dce5e0;
+    border-radius: 17px;
+    background: #fff;
+    color: var(--ink);
+}
+.planning-card:hover { text-decoration: none; color: var(--ink); background: #f0f5f2; }
+.planning-card small { display: block; margin-top: .2rem; color: var(--muted); }
+.planning-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    aspect-ratio: 1;
+    border-radius: 9px;
+    background: #e5eeea;
+    color: #29544a;
+    font-weight: 750;
+}
+.planning-card-featured {
+    background: linear-gradient(115deg, #152527, #233c3c);
+    color: #f4fbf6;
+}
+.planning-card-featured:hover { background: #274643; color: #fff; }
+.planning-card-featured small { color: #d3e4de; }
+.planning-add-goal { display: inline-block; padding-block: .8rem; color: var(--accent); }
+
+.forecast-trend {
+    margin: 1.2rem 0;
+    padding: clamp(.55rem, 2.5vw, 1.25rem);
+    border-radius: 16px;
+    background: #eef4f1;
+}
+.forecast-trend svg { display: block; width: 100%; max-height: 19rem; }
+.forecast-trend :is(line, polyline, circle) { vector-effect: non-scaling-stroke; }
+.trend-zero { stroke: #adc1b8; }
+.trend-recorded { fill: none; stroke: #2f6d5b; stroke-width: 2.5; stroke-linejoin: round; }
+.trend-projection { stroke: #80592e; stroke-width: 2; stroke-dasharray: 4 5; }
+.trend-estimate { fill: #80592e; stroke: #fff; stroke-width: 2; }
+.forecast-trend figcaption { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .88rem; color: #2f6d5b; font-weight: 650; }
+.forecast-trend figcaption span:last-child { color: #80592e; }
+@media (prefers-reduced-motion: no-preference) {
+    .planning-card { transition: background-color 160ms ease, box-shadow 160ms ease; }
+    .planning-arrow { transition: translate 160ms ease; }
+    .planning-card:is(:hover, :focus-visible) .planning-arrow { translate: 3px 0; }
+}

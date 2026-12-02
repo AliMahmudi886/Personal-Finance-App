@@ -70,6 +70,18 @@
     {% if forecast.typical_error is not none %}
     <p class="section-note">Historical error reference: <strong>±{{ money(forecast.typical_error) }}</strong>. This is the 80th percentile of past absolute errors, with {{ forecast.backtest|length }} observations.</p>
     {% endif %}
+    {% set recorded, estimate, zero = forecast.trend_points() %}
+    <figure class="forecast-trend">
+        <svg viewBox="0 0 600 162" aria-hidden="true">
+            <line class="trend-zero" x1="20" x2="580" y1="{{ zero }}" y2="{{ zero }}"/>
+            <polyline class="trend-recorded" points="{% for x, y in recorded %}{{ x }},{{ y }} {% endfor %}"/>
+            <line class="trend-projection" x1="{{ recorded[-1][0] }}" y1="{{ recorded[-1][1] }}" x2="{{ estimate[0] }}" y2="{{ estimate[1] }}"/>
+            <circle class="trend-estimate" cx="{{ estimate[0] }}" cy="{{ estimate[1] }}" r="6"/>
+        </svg>
+        <figcaption>
+            <span>Recorded expenses</span><span>Estimated {{ forecast.target }}</span>
+        </figcaption>
+    </figure>
     <ul class="forecast-chart" id="expenseChart" aria-label="Recorded expenses and forecast">
         {% for period, value, width in forecast.chart_rows() %}
         <li class="{{ 'forecast-estimate' if loop.last else '' }}">

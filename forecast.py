@@ -33,6 +33,22 @@ class Forecast:
             return None
         return (self.baseline_error - self.mean_error) / self.baseline_error * 100
 
+    def trend_points(self):
+        actual = [value for _, value in self.history[-12:]]
+        values = [*actual, self.amount]
+        low, high = min(0, *values), max(0, *values)
+        spread = high - low or Decimal(1)
+        # Reserve one monthly slot for the current, still-open month.
+        step = Decimal(560) / (len(actual) + 1)
+
+        def y(value):
+            return round(143 - 124 * (value - low) / spread, 2)
+
+        recorded = [
+            (round(20 + i * step, 2), y(value)) for i, value in enumerate(actual)
+        ]
+        return recorded, (580, y(self.amount)), y(Decimal(0))
+
     def chart_rows(self):
         points = [*self.history[-12:], (self.target, self.amount)]
         scale = max((abs(value) for _, value in points), default=Decimal(0))
