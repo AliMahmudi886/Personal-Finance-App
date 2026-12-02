@@ -287,3 +287,14 @@ The candidate adds one quarter of the difference between the adjusted-rank radiu
 | Complete Journey | Quarter step | 460 / 573 | 80.28% | 383.85 | 507.03 |
 
 Width increased by 7.69% on Berka and 5.97% on Complete Journey. The interval score worsened by about 0.08% on Berka and improved by about 0.15% on Complete Journey. The candidate missed the no-score-regression criterion on Berka, so the app retains the current rule. Both cohorts have been used in earlier experiments.
+
+### Eighth-step interval experiment
+
+On the same frozen point forecasts, add one eighth of the difference from the current radius to the adjusted-rank radius.
+
+| Dataset | Current coverage | Eighth-step coverage | Mean width, current to candidate | Mean interval score, current to candidate |
+| --- | ---: | ---: | ---: | ---: |
+| Berka | 24,936 / 32,139 (77.59%) | 25,382 / 32,139 (78.98%) | 29,700.31 to 30,842.99 | 50,344.52 to 50,297.67 |
+| Complete Journey | 447 / 573 (78.01%) | 455 / 573 (79.41%) | 362.23 to 373.04 | 507.77 to 506.80 |
+
+The eighth step improves both coverage distance from 80% and interval score on both reused benchmarks. Average widths increase by 3.85% and 2.98%, respectively. The candidate was motivated by the previous results on those cohorts, so this is exploratory evidence. The app retains the current interval rule.
