@@ -847,6 +847,45 @@ class FinanceTest(unittest.TestCase):
             prediction.data,
         )
 
+    def test_autoencoder_rejects_overlapping_requests_and_recovers(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+
+        from ml_model import InvalidExpenseHistory
+
+        second = self.app.test_client()
+        self.sign_in(self.client, "analysis-first")
+        self.sign_in(second, "analysis-second")
+        entered, finish = Event(), Event()
+        endpoint = "/detect_anomalies_autoencoder"
+
+        def simulate_analysis(_):
+            entered.set()
+            if not finish.wait(timeout=10):
+                raise TimeoutError("Test did not release the analysis")
+            raise InvalidExpenseHistory
+
+        with (
+            patch(
+                "app.detect_anomalies_autoencoder", side_effect=simulate_analysis
+            ) as analyze,
+            ThreadPoolExecutor(max_workers=1) as pool,
+        ):
+            active = pool.submit(self.client.get, endpoint)
+            try:
+                self.assertTrue(entered.wait(timeout=5))
+                busy = second.get(endpoint)
+                self.assertEqual(busy.status_code, 503)
+                self.assertEqual(busy.headers["Retry-After"], "5")
+                self.assertIn(b"Autoencoder analysis is busy", busy.data)
+                self.assertEqual(second.get("/").status_code, 200)
+                analyze.assert_called_once()
+            finally:
+                finish.set()
+            self.assertEqual(active.result(timeout=5).status_code, 422)
+        self.assertEqual(second.get(endpoint).status_code, 200)
+        self.assertEqual(second.get(endpoint).status_code, 200)
+
     @unittest.skipUnless(
         os.environ.get("FINANCE_TEST_ML") == "1", "requires TensorFlow runtime"
     )

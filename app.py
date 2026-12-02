@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from math import isfinite
 from pathlib import Path
+from threading import Lock
 from uuid import UUID, uuid4
 
 from flask import (
@@ -58,6 +59,7 @@ from models import (
 from overview import financial_overview
 
 app = Flask(__name__)
+_autoencoder_slot = Lock()
 secret_key = os.environ.get("FINANCE_SECRET_KEY", "")
 if len(secret_key) < 32:
     raise RuntimeError(
@@ -632,7 +634,19 @@ app.add_url_rule("/detect_anomalies", view_func=view_anomalies)
 def detect_anomalies_autoencoder_route():
     if not g.user:
         return redirect(url_for("login"))
-    anomalies = detect_anomalies_autoencoder(g.user["id"])
+    if not _autoencoder_slot.acquire(blocking=False):
+        return (
+            render_template(
+                "view_anomalies.html",
+                error="Autoencoder analysis is busy. Try again shortly or use Isolation forest.",
+            ),
+            503,
+            {"Retry-After": "5"},
+        )
+    try:
+        anomalies = detect_anomalies_autoencoder(g.user["id"])
+    finally:
+        _autoencoder_slot.release()
     if anomalies is None:
         return render_template(
             "view_anomalies.html", error="Not enough data to detect anomalies."

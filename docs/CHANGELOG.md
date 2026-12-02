@@ -27,3 +27,4 @@
 - Linked monthly cash-flow bars to income and expense entries, clipping each month to the selected report dates.
 - Bound interactive clustering to 500 recent expenses, 500 description characters per row and 1,000 TF-IDF features. Both views explain the sampling scope. On a synthetic Windows fixture with 2,000 rows, one K-means run took 0.930 s before and 0.261 s after. The revised path took 0.234 s on a 50,000-row fixture while analyzing 500 rows. These are exploratory timings, not production latency guarantees.
 - Reused the same monthly expense history for Autoencoder training and inference, removing a second history query. Training still runs synchronously.
+- Limited interactive Autoencoder analysis to one request per WSGI process. Overlapping requests get HTTP 503 with Retry-After and a link to Isolation Forest. The slot is released on success and failure; other routes do not acquire this slot.
