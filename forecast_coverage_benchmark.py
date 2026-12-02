@@ -17,7 +17,8 @@ from real_forecast_benchmark import (
 
 
 def evaluate(monthly):
-    tested = covered = below = above = accounts = 0
+    tested = accounts = 0
+    results = {name: [0, 0, 0, 0, 0] for name in ("Current", "Adjusted rank")}
     for account, months in monthly.items():
         if account_partition(account) != "test":
             continue
@@ -42,12 +43,25 @@ def evaluate(monthly):
                 if radius is not None:
                     tested += 1
                     account_tested += 1
-                    below += run[target] < estimate - radius
-                    above += run[target] > estimate + radius
-                    covered += abs(run[target] - estimate) <= radius
+                    ordered = sorted(eligible)
+                    adjusted_rank = (4 * (len(ordered) + 1) + 4) // 5
+                    for name, width_radius in (
+                        ("Current", radius),
+                        ("Adjusted rank", ordered[adjusted_rank - 1]),
+                    ):
+                        lower, upper = estimate - width_radius, estimate + width_radius
+                        actual = run[target]
+                        result = results[name]
+                        result[0] += lower <= actual <= upper
+                        result[1] += actual < lower
+                        result[2] += actual > upper
+                        result[3] += 2 * width_radius
+                        result[4] += 2 * width_radius + 10 * max(
+                            lower - actual, actual - upper, 0
+                        )
                 errors[target] = abs(run[target] - estimate)
         accounts += account_tested > 0
-    return accounts, tested, covered, below, above
+    return accounts, tested, results
 
 
 if __name__ == "__main__":
@@ -57,8 +71,14 @@ if __name__ == "__main__":
     parser.add_argument("transactions", type=Path)
     args = parser.parse_args()
     monthly, _ = read_monthly_debits(args.transactions)
-    accounts, tested, covered, below, above = evaluate(monthly)
+    accounts, tested, results = evaluate(monthly)
     if not tested:
         parser.error("No eligible account-months")
     print(f"Accounts: {accounts}; account-months: {tested}")
-    print(f"Inside: {covered} ({covered / tested:.2%}); below: {below}; above: {above}")
+    for name, (covered, below, above, width, score) in results.items():
+        print(
+            f"{name}: inside {covered} ({covered / tested:.2%}); below {below}; above {above}"
+        )
+        print(
+            f"Mean width: {width / tested:.2f} CZK; mean interval score: {score / tested:.2f}"
+        )

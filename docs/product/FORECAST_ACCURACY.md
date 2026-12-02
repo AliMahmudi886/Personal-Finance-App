@@ -241,3 +241,14 @@ Run `python forecast_coverage_benchmark.py PATH_TO_TRANS_ASC` with the pinned Be
 | Total across 1,379 test accounts | 32,139 | 100% |
 
 Coverage is pooled across account-months, so accounts with longer histories contribute more observations. Repeated observations from one account can be related. Bank debits include withdrawals and transfers and are a proxy for expenses. This result measures historical coverage on this cohort. The production forecasting rule is unchanged.
+
+### Adjusted-rank experiment
+
+Both methods were replayed on the same 32,139 Berka account-months. For n settled residuals, the candidate uses rank ceil(0.8 × (n + 1)) instead of ceil(0.8 × n). Both methods use the same point forecast. The 80% interval score adds ten times the distance outside the bounds to the interval width. Lower scores are better. [Gneiting and Raftery, section 6.2](https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf)
+
+| Method | Inside | Coverage | Below | Above | Mean width (CZK) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 24,936 | 77.59% | 3,471 | 3,732 | 29,700.31 | 50,344.52 |
+| Adjusted rank | 27,340 | 85.07% | 2,244 | 2,555 | 38,841.78 | 52,826.67 |
+
+The candidate widened the average range by 30.78% and increased mean interval score by 4.93%. This exploratory comparison reuses the previously reported test cohort. The production interval keeps the current rule.
