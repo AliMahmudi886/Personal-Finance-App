@@ -274,3 +274,16 @@ Run `python forecast_coverage_benchmark.py PATH_TO_RELEASE_ZIP --dataset complet
 | Adjusted rank | 490 | 85.51% | 37 | 46 | 448.70 | 538.45 |
 
 There were 573 tested household-periods from 385 households. Relative to the current rule, midpoint added 27 covered outcomes and increased average width by 11.94% and interval score by 1.08%. The current rule is closer to 80% in this dataset and has the lowest interval score. The application keeps its current interval rule.
+
+### Quarter-step interval experiment
+
+The candidate adds one quarter of the difference between the adjusted-rank radius and the current radius. The weight was fixed before this run. Both comparisons use the same point forecasts, eligible periods, and settled residuals within each dataset. Run the existing coverage CLI for Berka and Complete Journey as documented above.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Berka | Current | 24,936 / 32,139 | 77.59% | 29,700.31 | 50,344.52 |
+| Berka | Quarter step | 25,753 / 32,139 | 80.13% | 31,985.68 | 50,382.99 |
+| Complete Journey | Current | 447 / 573 | 78.01% | 362.23 | 507.77 |
+| Complete Journey | Quarter step | 460 / 573 | 80.28% | 383.85 | 507.03 |
+
+Width increased by 7.69% on Berka and 5.97% on Complete Journey. The interval score worsened by about 0.08% on Berka and improved by about 0.15% on Complete Journey. The candidate missed the no-score-regression criterion on Berka, so the app retains the current rule. Both cohorts have been used in earlier experiments.

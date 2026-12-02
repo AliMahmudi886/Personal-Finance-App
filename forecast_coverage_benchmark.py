@@ -20,7 +20,8 @@ from real_forecast_benchmark import (
 def evaluate(monthly, *, berka_test_only=True):
     tested = accounts = 0
     results = {
-        name: [0, 0, 0, 0, 0] for name in ("Current", "Midpoint", "Adjusted rank")
+        name: [0, 0, 0, 0, 0]
+        for name in ("Current", "Quarter step", "Midpoint", "Adjusted rank")
     }
     for account, months in monthly.items():
         if berka_test_only and account_partition(account) != "test":
@@ -51,6 +52,7 @@ def evaluate(monthly, *, berka_test_only=True):
                     adjusted_radius = ordered[adjusted_rank - 1]
                     for name, width_radius in (
                         ("Current", radius),
+                        ("Quarter step", radius + (adjusted_radius - radius) / 4),
                         ("Midpoint", (radius + adjusted_radius) / 2),
                         ("Adjusted rank", adjusted_radius),
                     ):
