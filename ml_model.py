@@ -45,17 +45,26 @@ class InvalidExpenseHistory(ValueError):
 
 def monthly_expenses(user_id):
     totals = defaultdict(Decimal)
+
+    @lru_cache(maxsize=256, typed=True)
+    def checked_amount(value):
+        amount = value if isinstance(value, Decimal) else Decimal(str(value))
+        if not amount.is_finite() or not isfinite(float(amount)):
+            raise ValueError("Invalid recorded amount")
+        return amount
+
+    previous_date = None
     try:
         # Keep enough digits for sums across the legacy binary64 exponent range.
         with localcontext(Context(prec=660)), closing(create_connection()) as db:
             for entered_date, value in expense_history(db, user_id):
-                day = date.fromisoformat(entered_date)
-                if day.isoformat() != entered_date:
-                    raise ValueError("Invalid recorded date")
-                amount = value if isinstance(value, Decimal) else Decimal(str(value))
-                if not amount.is_finite() or not isfinite(float(amount)):
-                    raise ValueError("Invalid recorded amount")
-                totals[day.replace(day=1)] += amount
+                if entered_date != previous_date or previous_date is None:
+                    day = date.fromisoformat(entered_date)
+                    if day.isoformat() != entered_date:
+                        raise ValueError("Invalid recorded date")
+                    month = day.replace(day=1)
+                    previous_date = entered_date
+                totals[month] += checked_amount(value)
         if not totals:
             return pd.DataFrame({"amount": []}, index=pd.DatetimeIndex([], name="date"))
         months = pd.date_range(min(totals), max(totals), freq="MS", name="date")
