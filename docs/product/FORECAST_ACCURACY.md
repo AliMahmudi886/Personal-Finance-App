@@ -346,3 +346,15 @@ Run `python forecast_coverage_benchmark.py PATH_TO_ERIM_ZIP --dataset erim`. The
 | Eighth step | 3,058 / 3,981 | 76.81% | 459 | 464 | 265.80 | 434.74 |
 
 The 3,981 eligible periods come from 519 households. The candidate covers 59 additional household-months, increases average width by 4.09%, and lowers mean interval score by 0.59%. Coverage remains 3.19 percentage points short of 80%. The panel reflects recorded food and drug store spending, and the week-to-month assignment approximates calendar totals. The app retains the current interval rule.
+
+### Adaptive interval experiment on ERIM households
+
+The candidate interpolates between the current and adjusted-rank radii. It starts at a weight of 0.25 for each uninterrupted household history. When a previously issued adaptive interval can be scored, a miss adds 0.10 to the weight and a hit subtracts 0.025, with the weight clipped to [0, 0.50]. The newest outcome used at issuance is from the last closed month. The point forecasts and eligible household-months are identical across methods.
+
+| Method | Inside / tested | Coverage | Below | Above | Mean width (USD) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 2,999 / 3,981 | 75.33% | 492 | 490 | 255.36 | 437.33 |
+| Eighth step | 3,058 / 3,981 | 76.81% | 459 | 464 | 265.80 | 434.74 |
+| Adaptive | 3,119 / 3,981 | 78.35% | 419 | 443 | 277.95 | 433.72 |
+
+The adaptive candidate covers 120 additional periods compared with the current method and 61 compared with the eighth step. Its average width is 8.85% and 4.57% higher, respectively. As an additional check, a fixed quarter step covered 3,122 periods (78.42%), with a slightly narrower mean width of 276.25 and a slightly worse interval score of 434.15. The panel was used in earlier experiments. The benchmark result is exploratory and the app keeps its current rule.
