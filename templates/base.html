@@ -46,11 +46,16 @@
 
     <main class="app-main{% block main_class %}{% endblock %}" id="main-content" tabindex="-1">
         {% for category, message in get_flashed_messages(with_categories=true) %}
-        <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+        <div class="finance-flash finance-flash--{{ category }}">
+            <span class="finance-flash-icon" aria-hidden="true">{{ '✓' if category == 'success' else '!' if category in ['danger', 'warning'] else 'i' }}</span>
+            <span role="{{ 'alert' if category == 'danger' else 'status' }}">{{ message }}</span>
+            <button type="button" class="finance-flash-close" aria-label="Dismiss notification" hidden>×</button>
+        </div>
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
 
+    <script src="{{ url_for('static', filename='notifications.js') }}"></script>
     <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.3/dist/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>

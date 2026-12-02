@@ -587,3 +587,68 @@ body::before {
         box-shadow: 0 0 0 5px #5cab8629;
     }
 }
+
+body::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 87% 22%, #6ccca640, transparent 45%),
+        radial-gradient(ellipse at 14% 82%, #d4df8740, transparent 42%);
+}
+
+.finance-flash {
+    --flash-tint: #e7f2ff;
+    --flash-accent: #1b5079;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem .75rem .5rem .85rem;
+    margin-bottom: .8rem;
+    background: linear-gradient(105deg, var(--flash-tint), #fff 65%);
+    border: 1px solid #d5e4dc;
+    border-inline-start: 4px solid var(--flash-accent);
+    border-radius: 14px;
+    color: var(--ink);
+    box-shadow: 0 6px 20px #163c2610;
+}
+
+.finance-flash--success { --flash-tint: #e5f6e8; --flash-accent: #206347; }
+.finance-flash--danger { --flash-tint: #ffebe6; --flash-accent: #922f33; }
+.finance-flash--warning { --flash-tint: #fff1d7; --flash-accent: #794908; }
+
+.finance-flash-icon {
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: var(--flash-accent);
+    color: #fff;
+    font-weight: 750;
+}
+
+.finance-flash-close {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--flash-accent);
+    cursor: pointer;
+    font-size: 1.5rem;
+}
+.finance-flash-close:hover { background: var(--flash-tint); }
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes finance-ambient {
+        from { opacity: .35; scale: .94; }
+        to { opacity: 1; scale: 1; }
+    }
+
+    body::after { animation: finance-ambient 3800ms ease-out both; }
+    .finance-flash { animation: finance-enter 430ms cubic-bezier(.16, 1, .3, 1) both; }
+}
