@@ -88,9 +88,13 @@
     <h2>Spending by category</h2>
     {% if report.categories %}
     {% if report.category_count > report.categories|length %}<p class="muted">Showing the 10 categories with the largest net amounts by size.</p>{% endif %}
-    <ul class="activity-list">
+    <ul class="activity-list category-breakdown">
         {% for category, amount in report.categories %}
-        <li><a href="{{ url_for('view_expenses', start=start, end=end, category=category) }}">{{ category or 'Uncategorized' }}</a><strong>{{ money(amount) }}</strong></li>
+        <li>
+            <a href="{{ url_for('view_expenses', start=start, end=end, category=category) }}">{{ category or 'Uncategorized' }}</a>
+            <strong>{{ money(amount) }}</strong>
+            <span class="category-meter" aria-hidden="true"><span style="width:{{ report.category_widths[category] }}%"></span></span>
+        </li>
         {% endfor %}
     </ul>
     {% else %}<p class="muted">No expenses in this period.</p>{% endif %}

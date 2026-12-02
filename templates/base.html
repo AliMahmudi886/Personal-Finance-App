@@ -5,50 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Personal Finance{% endblock %}</title>
     <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body {
-            padding-top: 56px;
-        }
-        .navbar {
-            background-color: #1a1a40; /* Dark blue color to match background */
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Slight shadow for depth */
-            padding: 0.5rem 1rem;
-        }
-        .navbar-brand {
-            color: #ffffff !important; /* White brand text */
-            font-weight: bold;
-            font-size: 1.5rem; /* Larger font size for brand */
-        }
-        .navbar-nav .nav-link {
-            color: #ffffff !important; /* White nav links */
-            font-size: 1.1rem; /* Slightly larger font size */
-        }
-        .navbar-nav .nav-item + .nav-item {
-            margin-left: 20px; /* Increased space between nav items */
-        }
-        .navbar-toggler {
-            border-color: rgba(255, 255, 255, 0.1); /* Light border for toggler */
-        }
-        .navbar-toggler-icon {
-            color: #ffffff; /* White toggler icon */
-        }
-        .profile-pic {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            object-fit: cover;
-            margin-right: 8px;
-        }
-        .dropdown-menu {
-            background-color: #343a40; /* Dark dropdown background */
-        }
-        .dropdown-item {
-            color: #ffffff !important; /* White dropdown items */
-        }
-        .dropdown-item:hover {
-            background-color: #495057; /* Slightly lighter hover background */
-        }
-    </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='finance.css') }}">
 </head>
 <body>
@@ -56,6 +12,11 @@
     <nav class="navbar app-navbar" aria-label="Main navigation">
         <a class="navbar-brand" href="{{ url_for('home') }}">Personal Finance</a>
         {% if g.user %}
+        <div class="workspace-navigation">
+            {% for endpoint, label in [('home', 'Overview'), ('view_expenses', 'Expenses'), ('view_income', 'Income'), ('predict_expenses', 'Forecast')] %}
+            <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </div>
         <details class="account-menu">
             <summary>
                 {% if g.user.profile_image %}

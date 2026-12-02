@@ -57,14 +57,22 @@ def financial_overview(user_id, start, end):
             )
             for month, amounts in sorted(months.items())
         ]
+        category_rows = sorted(
+            categories.items(), key=lambda item: (-abs(item[1]), item[0])
+        )[:10]
+        category_scale = abs(category_rows[0][1]) if category_rows else 0
         return {
             "income": totals[0],
             "expenses": totals[1],
             "cash_flow": totals[0] - totals[1],
             "trend": trend,
             "recent": recent,
-            "categories": sorted(
-                categories.items(), key=lambda item: (-abs(item[1]), item[0])
-            )[:10],
+            "categories": category_rows,
+            "category_widths": {
+                label: float(abs(amount) / category_scale * 100)
+                if category_scale
+                else 0
+                for label, amount in category_rows
+            },
             "category_count": len(categories),
         }

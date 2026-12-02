@@ -38,3 +38,5 @@
 - Unified Decimal precision for cash-flow reporting, filtered ledger subtotals and monthly anomaly preparation. The overview keeps small residuals after large offsetting values across metrics, chart labels and categories. Shared money formatting avoids rounding the magnitude before formatting.
 - Redesigned the overview and guest welcome with a prominent net cash-flow hero, clearer primary actions, responsive financial cards and readable trend links. Verified the populated preview at desktop and mobile widths.
 - Redesigned sign-in and registration with a responsive two-panel layout, and aligned profile, transaction forms, list empty states and forecast styling with the overview. Replaced the account dropdown with a native disclosure and exposed guest links directly.
+
+- Removed the legacy fixed-header offset, unified page and sign-in spacing, and added dashboard navigation and category comparison bars.
