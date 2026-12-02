@@ -10,6 +10,16 @@
         <h2>Estimated expenses · {{ forecast.target }}</h2>
         <p>{{ money(forecast.amount) }}</p>
         <small>{{ forecast.method }} · {{ forecast.history|length }} completed months</small>
+        {% set error_range = forecast.historical_error_range %}
+        {% if error_range %}
+        <div class="forecast-range">
+            <span>Historical error reference range</span>
+            <strong>{{ money(error_range[0]) }} to {{ money(error_range[1]) }}</strong>
+            <small>Estimate ±{{ money(forecast.typical_error) }}, based on the 80th percentile of absolute errors across {{ forecast.backtest|length }} tested months.</small>
+        </div>
+        {% else %}
+        <small class="forecast-range-note">At least 8 tested months are needed to show a historical error range.</small>
+        {% endif %}
     </div>
     {% endif %}
     <a class="ds-button" href="{{ url_for('view_expenses') }}">View expenses</a>
@@ -51,9 +61,6 @@
 <section class="surface overview-panel">
     <h2>Recorded expenses and estimate</h2>
     <p class="muted">Up to 12 completed months and the next month’s estimate. The current month is excluded. Refunds reduce net expenses.</p>
-    {% if forecast.typical_error is not none %}
-    <p class="section-note">Historical error reference: <strong>±{{ money(forecast.typical_error) }}</strong>. This is the 80th percentile of past absolute errors, with {{ forecast.backtest|length }} observations.</p>
-    {% endif %}
     {% set recorded, estimate, ticks, zero = forecast.trend_points() %}
     <figure class="forecast-trend">
         <svg viewBox="0 0 620 235" aria-label="Monthly net expenses in dollars">

@@ -33,6 +33,12 @@ class Forecast:
             return None
         return (self.baseline_error - self.mean_error) / self.baseline_error * 100
 
+    @property
+    def historical_error_range(self):
+        if self.typical_error is None:
+            return None
+        return self.amount - self.typical_error, self.amount + self.typical_error
+
     def tolerance_summary(self):
         errors = [
             (abs(estimate - actual) * 100, abs(baseline - actual) * 100, abs(actual))

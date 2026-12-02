@@ -820,3 +820,20 @@ body {
 .tolerance-table tbody th { background: transparent; }
 .tolerance-table tbody tr:nth-child(2) { background: #eaf3ef; }
 .tolerance-table :is(td, th):not(:first-child) { text-align: right; white-space: nowrap; }
+
+.forecast-range {
+    display: grid;
+    gap: .25rem;
+    margin-top: 1rem;
+    padding: .8rem 1rem;
+    background: #e4f0e912;
+    border: 1px solid #e4f0e94d;
+    border-radius: 12px;
+}
+.forecast-range > span { color: #d3e4de; font-size: .85rem; }
+.forecast-range strong {
+    font-size: clamp(1.05rem, 3vw, 1.4rem);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.forecast-range-note { display: block; margin-top: .65rem; }
