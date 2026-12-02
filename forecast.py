@@ -33,6 +33,23 @@ class Forecast:
             return None
         return (self.baseline_error - self.mean_error) / self.baseline_error * 100
 
+    def backtest_chart(self):
+        rows = [
+            (period, abs(estimate - actual), abs(baseline - actual))
+            for period, actual, estimate, baseline in self.backtest
+        ]
+        scale = max((max(model, base) for _, model, base in rows), default=Decimal(0))
+        return [
+            (
+                period,
+                model,
+                base,
+                round(model / scale * 100, 2) if scale else 0,
+                round(base / scale * 100, 2) if scale else 0,
+            )
+            for period, model, base in rows
+        ]
+
     def trend_points(self):
         actual = self.history[-12:]
         values = [value for _, value in actual] + [self.amount]

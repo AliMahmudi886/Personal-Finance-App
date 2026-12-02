@@ -790,3 +790,28 @@ body {
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
+
+.forecast-accuracy { margin-top: 1rem; }
+.accuracy-legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; color: var(--muted); font-size: .9rem; }
+.accuracy-legend span { display: inline-flex; align-items: center; gap: .45rem; }
+.accuracy-legend span::before { content: ""; width: .75rem; height: .75rem; border-radius: .2rem; background: #347d68; }
+.accuracy-legend span:last-child::before { background: #647397; }
+.accuracy-chart { list-style: none; padding: 0; margin: .85rem 0 1rem; font-variant-numeric: tabular-nums; }
+.accuracy-chart li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) 6.5rem;
+    gap: .65rem;
+    align-items: center;
+    padding: .55rem 0;
+    border-bottom: 1px solid var(--line);
+}
+.accuracy-pair > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, auto); gap: .5rem; align-items: center; }
+.accuracy-pair strong { text-align: right; overflow-wrap: anywhere; }
+.accuracy-track { height: .45rem; background: #edf2ef; border-radius: 1rem; }
+.accuracy-track > span { display: block; height: 100%; background: #347d68; border-radius: inherit; }
+.accuracy-pair > div:last-child .accuracy-track > span { background: #647397; }
+.accuracy-result { color: var(--muted); font-size: .82rem; text-align: right; }
+@media (max-width: 520px) {
+    .accuracy-chart li { grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .6rem; }
+    .accuracy-pair { grid-column: 1 / -1; grid-row: 2; }
+}

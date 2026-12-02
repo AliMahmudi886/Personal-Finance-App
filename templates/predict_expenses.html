@@ -114,6 +114,23 @@
             </table>
         </div>
     </details>
+</section>
+<section class="surface overview-panel forecast-accuracy" aria-labelledby="accuracy-title">
+    <h2 id="accuracy-title">Forecast accuracy by month</h2>
+    <p class="muted">Each bar shows how far the estimate was from the recorded amount. Shorter is better.</p>
+    <div class="accuracy-legend"><span>Model error</span><span>Baseline error</span></div>
+    <ul class="accuracy-chart">
+        {% for period, model, base, model_width, base_width in forecast.backtest_chart() %}
+        <li>
+            <time datetime="{{ period }}">{{ period }}</time>
+            <div class="accuracy-pair">
+                <div><span class="sr-only">Model error </span><span class="accuracy-track" aria-hidden="true"><span style="width: {{ model_width }}%"></span></span><strong>{{ money(model) }}</strong></div>
+                <div><span class="sr-only">Baseline error </span><span class="accuracy-track" aria-hidden="true"><span style="width: {{ base_width }}%"></span></span><strong>{{ money(base) }}</strong></div>
+            </div>
+            <span class="accuracy-result">{{ 'Lower error' if model < base else 'Higher error' if model > base else 'Tied' }}</span>
+        </li>
+        {% endfor %}
+    </ul>
     <details class="cluster-group"><summary>View historical accuracy tests</summary>
         <p>Each test uses only the months that would have been closed when that forecast was made. The selected method can differ between tests.</p>
         <p>Average signed error: <strong>{{ money(forecast.bias) }}</strong>. Positive values indicate overestimation and negative values indicate underestimation.</p>
