@@ -208,6 +208,35 @@ class FinanceTest(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             create_expense(99, "Fixture", "3.50", "2026-01-01", "")
 
+    def test_cluster_routes_exclude_older_rows_and_clip_descriptions(self):
+        from models import create_expense, get_user_by_username
+
+        self.sign_in(self.client, "clusters-owner")
+        other = self.app.test_client()
+        self.sign_in(other, "clusters-other")
+        uid = get_user_by_username("clusters-owner")[0]
+        outsider = get_user_by_username("clusters-other")[0]
+        create_expense(uid, "Fixture", "1", "2026-01-01", "Excluded old entry")
+        create_expense(outsider, "Fixture", "2", "2026-02-01", "Excluded other account")
+        for index, (label, amount) in enumerate(
+            (("Grocery apple", "3"), ("Fuel diesel", "13"), ("Rent house", "130"))
+        ):
+            create_expense(
+                uid,
+                "Fixture",
+                amount,
+                f"2026-01-0{index + 2}",
+                label + " " * 500 + "Excluded description tail",
+            )
+        with patch("ml_model.CLUSTER_EXPENSE_LIMIT", 3):
+            for path in ("/expense_clusters", "/expenses/clusters?method=hierarchical"):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"most recent expenses", response.data)
+                for label in (b"Grocery apple", b"Fuel diesel", b"Rent house"):
+                    self.assertIn(label, response.data)
+                self.assertNotIn(b"Excluded", response.data)
+
     def test_income_pagination_has_stable_order_and_account_isolation(self):
         from models import create_income, get_user_by_username
 
@@ -822,6 +851,8 @@ class FinanceTest(unittest.TestCase):
         os.environ.get("FINANCE_TEST_ML") == "1", "requires TensorFlow runtime"
     )
     def test_tensorflow_analytics_run_with_synthetic_history(self):
+        from ml_model import monthly_expenses
+
         self.sign_in(self.client, "test-account")
         for month, amount in enumerate(("2", "4", "3"), start=1):
             self.submit(
@@ -834,9 +865,11 @@ class FinanceTest(unittest.TestCase):
                     "description": "train ticket",
                 },
             )
-        self.assertEqual(
-            self.client.get("/detect_anomalies_autoencoder").status_code, 200
-        )
+        with patch("ml_model.monthly_expenses", wraps=monthly_expenses) as history:
+            self.assertEqual(
+                self.client.get("/detect_anomalies_autoencoder").status_code, 200
+            )
+            history.assert_called_once()
 
 
 if __name__ == "__main__":

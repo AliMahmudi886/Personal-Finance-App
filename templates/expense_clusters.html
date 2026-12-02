@@ -4,6 +4,7 @@
 {% block content %}
 <header class="overview-header"><div><h1>Expense clusters</h1><p>Compare how different methods group the same expenses.</p></div></header>
 <section class="surface overview-panel">
+    <p class="muted section-note">Analysis uses up to {{ cluster_limit }} of your most recent expenses and the first 500 characters of each description.</p>
     <form method="get" action="{{ url_for('expense_clusters') }}" class="date-fields">
         <label for="method">Clustering method
             <select id="method" name="method">

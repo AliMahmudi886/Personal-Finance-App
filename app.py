@@ -25,11 +25,11 @@ from PIL import Image
 
 from forecast import MIN_HISTORY, forecast_for_user, month_index, month_label
 from ml_model import (
+    CLUSTER_EXPENSE_LIMIT,
     InvalidExpenseHistory,
     cluster_expenses,
     detect_anomalies,
     detect_anomalies_autoencoder,
-    train_autoencoder,
 )
 from models import (
     LedgerAmounts,
@@ -632,13 +632,11 @@ app.add_url_rule("/detect_anomalies", view_func=view_anomalies)
 def detect_anomalies_autoencoder_route():
     if not g.user:
         return redirect(url_for("login"))
-    user_id = g.user["id"]
-    model, scaler = train_autoencoder(user_id)
-    if model is None:
+    anomalies = detect_anomalies_autoencoder(g.user["id"])
+    if anomalies is None:
         return render_template(
             "view_anomalies.html", error="Not enough data to detect anomalies."
         )
-    anomalies = detect_anomalies_autoencoder(user_id, model, scaler)
     return render_template("view_anomalies.html", anomalies=anomalies)
 
 
@@ -651,7 +649,11 @@ def view_expense_clusters():
     try:
         clustered_data = cluster_expenses(user_id)
         if clustered_data is None:
-            return render_template("view_clusters.html", clustered_data=[])
+            return render_template(
+                "view_clusters.html",
+                clustered_data=[],
+                cluster_limit=CLUSTER_EXPENSE_LIMIT,
+            )
         clustered_data = clustered_data.to_dict(
             orient="records"
         )  # Convert DataFrame to list of dictionaries
@@ -659,7 +661,11 @@ def view_expense_clusters():
         flash(str(e), "danger")
         return redirect(url_for("home"))
 
-    return render_template("view_clusters.html", clustered_data=clustered_data)
+    return render_template(
+        "view_clusters.html",
+        clustered_data=clustered_data,
+        cluster_limit=CLUSTER_EXPENSE_LIMIT,
+    )
 
 
 @app.route("/recommend_savings")
@@ -705,10 +711,15 @@ def expense_clusters():
                 clusters=clusters,
                 method=method,
                 n_clusters=n_clusters,
+                cluster_limit=CLUSTER_EXPENSE_LIMIT,
             )
 
         return render_template(
-            "expense_clusters.html", clusters={}, method=method, n_clusters=n_clusters
+            "expense_clusters.html",
+            clusters={},
+            method=method,
+            n_clusters=n_clusters,
+            cluster_limit=CLUSTER_EXPENSE_LIMIT,
         )
 
     return redirect(url_for("login"))

@@ -5,6 +5,7 @@
 <header class="overview-header"><div><h1>Expense clusters</h1><p>Explore groups of expenses with similar amounts and descriptions.</p></div>
     <a class="ds-button" href="{{ url_for('expense_clusters') }}">Choose clustering method</a></header>
 <section class="surface overview-panel">
+    <p class="muted section-note">Analysis uses up to {{ cluster_limit }} of your most recent expenses and the first 500 characters of each description.</p>
     {% if clustered_data %}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Clustered expenses">
         <table class="ledger-table">

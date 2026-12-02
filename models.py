@@ -399,12 +399,22 @@ def update_user_profile(user_id, username, password=None, profile_image=None):
             )
 
 
-def expense_history(connection, user_id, *, include_description=False):
+def expense_history(
+    connection, user_id, *, include_description=False, recent_limit=None
+):
     money = LedgerAmounts(connection)
     description = ", description" if include_description else ""
+    if recent_limit is None:
+        order_and_limit = "ORDER BY date, id"
+        parameters = (user_id,)
+    else:
+        if include_description:
+            description = ", substr(description, 1, 500)"
+        order_and_limit = "ORDER BY date DESC, id DESC LIMIT ?"
+        parameters = (user_id, recent_limit)
     rows = connection.execute(
-        f"SELECT date, {money.column()}{description} FROM expenses WHERE user_id = ? ORDER BY date, id",
-        (user_id,),
+        f"SELECT date, {money.column()}{description} FROM expenses WHERE user_id = ? {order_and_limit}",
+        parameters,
     )
     return money.rows(rows, 1)
 

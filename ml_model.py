@@ -12,10 +12,16 @@ from textblob import TextBlob
 
 from models import create_connection, expense_history
 
+CLUSTER_EXPENSE_LIMIT = 500
 
-def fetch_expense_data(user_id):
+
+def fetch_expense_data(user_id, *, recent_limit=None):
     with closing(create_connection()) as conn:
-        rows = list(expense_history(conn, user_id, include_description=True))
+        rows = list(
+            expense_history(
+                conn, user_id, include_description=True, recent_limit=recent_limit
+            )
+        )
     df = pd.DataFrame(rows, columns=["date", "amount", "description"])
 
     # Replace None with empty string in 'description' column
@@ -64,12 +70,7 @@ def detect_anomalies(user_id):
     return anomalies
 
 
-def train_autoencoder(user_id):
-    data = monthly_expenses(user_id)
-
-    if data.shape[0] < 2:
-        return None, None
-
+def _train_autoencoder(data):
     from tensorflow.keras import Input, Model
     from tensorflow.keras.layers import Dense
 
@@ -91,12 +92,13 @@ def train_autoencoder(user_id):
     return autoencoder, scaler
 
 
-def detect_anomalies_autoencoder(user_id, model, scaler):
+def detect_anomalies_autoencoder(user_id):
     data = monthly_expenses(user_id)
 
     if data.shape[0] < 2:
         return None
 
+    model, scaler = _train_autoencoder(data)
     scaled_data = scaler.transform(data)
     predictions = model.predict(scaled_data, verbose=0)
     mse = np.mean(np.power(scaled_data - predictions, 2), axis=1)
@@ -109,9 +111,9 @@ def detect_anomalies_autoencoder(user_id, model, scaler):
 def cluster_expenses(user_id, method="kmeans", n_clusters=3):
     if method not in {"kmeans", "hierarchical", "dbscan"} or not 2 <= n_clusters <= 20:
         raise ValueError("Invalid clustering settings.")
-    data = fetch_expense_data(user_id)
+    data = fetch_expense_data(user_id, recent_limit=CLUSTER_EXPENSE_LIMIT)
     data["amount"] = pd.to_numeric(data["amount"], errors="coerce")
-    tfidf = TfidfVectorizer(stop_words="english")
+    tfidf = TfidfVectorizer(stop_words="english", max_features=1000)
     analyzer = tfidf.build_analyzer()
     meaningful = (
         data["description"]
