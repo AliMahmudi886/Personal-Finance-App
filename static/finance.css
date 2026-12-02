@@ -397,3 +397,38 @@ body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 92% 
     .auth-showcase h2 { max-width: none; }
     .dashboard-main .period-nav a { padding-inline: .5rem; }
 }
+
+.app-main > .ledger-header {
+    padding: clamp(1.3rem, 4vw, 2.8rem);
+    border: 0;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at top right, #376c55, transparent 70%), #122f29;
+    color: #fff;
+}
+.app-main > .ledger-header--expenses {
+    background: radial-gradient(ellipse at top right, #7a503a, transparent 70%), #332720;
+}
+.ledger-header p { color: #f0eee8; }
+.ledger-header .ds-button.primary { background: #d7f6a4; color: #16281c; }
+.ledger-header--expenses .ds-button.primary { background: #ffe4c5; color: #38281d; }
+.ledger-results {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+    margin-block: .4rem .8rem;
+}
+.ledger-results h2 { margin: 0; }
+.ledger-results span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ledger-panel .ledger-table :is(th, td):nth-last-child(2) {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.ledger-panel .ledger-table td:last-child a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: .5rem;
+}
