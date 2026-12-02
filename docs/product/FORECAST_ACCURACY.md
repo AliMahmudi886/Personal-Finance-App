@@ -262,3 +262,15 @@ The midpoint candidate averages the two radii at each forecast origin. It uses t
 | Midpoint | 26,396 | 82.13% | 2,726 | 3,017 | 34,271.04 | 50,892.51 |
 
 Compared with the current method, midpoint covered 1,460 additional account-months. Its average width increased by 15.39% and its interval score increased by 1.09%. This is an exploratory result on a reused cohort. The production interval keeps the current rule.
+
+### External validation on Complete Journey
+
+Run `python forecast_coverage_benchmark.py PATH_TO_RELEASE_ZIP --dataset complete-journey`. The archive matches the SHA-256 recorded above. The existing reader groups ordinal days into 30-day blocks at offset zero, removes the first observed and partial final blocks, and splits series at gaps. All eligible households were evaluated with the same three rules frozen from the Berka comparison. Retailer purchases represent one part of household spending.
+
+| Method | Inside | Coverage | Below | Above | Mean width | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 447 | 78.01% | 61 | 65 | 362.23 | 507.77 |
+| Midpoint | 474 | 82.72% | 44 | 55 | 405.47 | 513.26 |
+| Adjusted rank | 490 | 85.51% | 37 | 46 | 448.70 | 538.45 |
+
+There were 573 tested household-periods from 385 households. Relative to the current rule, midpoint added 27 covered outcomes and increased average width by 11.94% and interval score by 1.08%. The current rule is closer to 80% in this dataset and has the lowest interval score. The application keeps its current interval rule.

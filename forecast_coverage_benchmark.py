@@ -12,17 +12,18 @@ from forecast import (
 from real_forecast_benchmark import (
     account_partition,
     contiguous_runs,
+    read_complete_journey,
     read_monthly_debits,
 )
 
 
-def evaluate(monthly):
+def evaluate(monthly, *, berka_test_only=True):
     tested = accounts = 0
     results = {
         name: [0, 0, 0, 0, 0] for name in ("Current", "Midpoint", "Adjusted rank")
     }
     for account, months in monthly.items():
-        if account_partition(account) != "test":
+        if berka_test_only and account_partition(account) != "test":
             continue
         account_tested = 0
         for run in contiguous_runs(months):
@@ -70,19 +71,24 @@ def evaluate(monthly):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Backtest expense range coverage on Berka test accounts"
+        description="Backtest expense range coverage on public transaction histories"
     )
     parser.add_argument("transactions", type=Path)
+    parser.add_argument(
+        "--dataset", choices=("berka", "complete-journey"), default="berka"
+    )
     args = parser.parse_args()
-    monthly, _ = read_monthly_debits(args.transactions)
-    accounts, tested, results = evaluate(monthly)
+    berka = args.dataset == "berka"
+    reader = read_monthly_debits if berka else read_complete_journey
+    monthly, _ = reader(args.transactions)
+    accounts, tested, results = evaluate(monthly, berka_test_only=berka)
     if not tested:
         parser.error("No eligible account-months")
-    print(f"Accounts: {accounts}; account-months: {tested}")
+    print(f"{args.dataset}: {accounts} series; {tested} tested periods")
     for name, (covered, below, above, width, score) in results.items():
         print(
             f"{name}: inside {covered} ({covered / tested:.2%}); below {below}; above {above}"
         )
         print(
-            f"Mean width: {width / tested:.2f} CZK; mean interval score: {score / tested:.2f}"
+            f"Mean width: {width / tested:.2f}; mean interval score: {score / tested:.2f}"
         )
