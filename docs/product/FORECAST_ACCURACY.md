@@ -322,3 +322,14 @@ The already-fixed eighth-step and current rules use identical forecasts and 3,01
 | Eighth step | 2,313 / 3,010 | 76.84% | 220 | 477 | 13,255.60 | 20,239.20 |
 
 The eighth step covers 24 additional series-months, increases average width by 2.72%, and lowers mean interval score by 0.21%. Coverage remains 3.16 percentage points short of 80%. Shared stores and calendar months introduce dependence between observations. This measures transfer to aggregate retail series. The application still uses its current rule.
+
+### Eighth-step external validation on MoneyVis
+
+MoneyVis is a public anonymized retail-bank record spanning seven years. The [authors' CSV snapshot](https://github.com/thevisgroup/MoneyVis/blob/9fdd14e397ea309f0f52c5ff9d0a99c7ab4ff124/data/data.csv) has SHA-256 `6a97cf4889b86808775f693ad8cf07d82561c461cb8fcfdbbd071b38599945a0` and contains one account series. The [data paper](https://doi.org/10.2312/evs.20231052) describes anonymization and transaction types. Run `python forecast_coverage_benchmark.py PATH_TO_MONEYVIS_CSV --dataset moneyvis`. The reader uses positive debit amounts in bill payment, direct debit, debit card, and fixed-fee categories as a proxy for account expenses. It drops the first and last observed months. No transaction descriptions, identifiers, or balances are used in scoring. This is a single-account benchmark and cannot stand in for multiple households' total spending.
+
+| Method | Inside / tested | Coverage | Below | Above | Mean width (GBP) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 51 / 63 | 80.95% | 4 | 8 | 5,651.66 | 12,754.40 |
+| Eighth step | 52 / 63 | 82.54% | 4 | 7 | 6,215.24 | 12,995.78 |
+
+The fixed eighth-step rule covers one more month, but moves coverage away from 80%, increases mean width by 9.97%, and worsens the interval score by 1.89%. Both methods use identical point predictions and eligible months. The app keeps the current interval rule.

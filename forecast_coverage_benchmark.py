@@ -1,4 +1,8 @@
 import argparse
+import csv
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 from forecast import (
@@ -7,6 +11,7 @@ from forecast import (
     MIN_BACKTEST_HISTORY,
     MIN_HISTORY,
     historical_error_radius,
+    month_index,
     select_method,
 )
 from m5_coverage_data import read_m5_monthly_sales
@@ -17,6 +22,28 @@ from real_forecast_benchmark import (
     read_monthly_debits,
     read_online_retail,
 )
+
+
+def read_moneyvis(path):
+    # The published file represents one retail bank account. Treat these
+    # payment types as an expense proxy and avoid transaction descriptions.
+    monthly = defaultdict(Decimal)
+    dates = set()
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        for row in csv.DictReader(source):
+            month = month_index(datetime.strptime(row["Transaction Date"], "%d/%m/%Y"))
+            dates.add(month)
+            if row["Transaction Type"] in {"BP", "DD", "DEB", "FEE"}:
+                debit = row["Debit Amount"].strip()
+                if debit:
+                    monthly[month] += Decimal(debit)
+    return {
+        "moneyvis": {
+            month: amount
+            for month, amount in monthly.items()
+            if min(dates) < month < max(dates)
+        }
+    }, len(dates)
 
 
 def evaluate(monthly, *, berka_test_only=True):
@@ -87,7 +114,7 @@ if __name__ == "__main__":
     parser.add_argument("transactions", type=Path)
     parser.add_argument(
         "--dataset",
-        choices=("berka", "complete-journey", "online-retail-ii", "m5"),
+        choices=("berka", "complete-journey", "online-retail-ii", "m5", "moneyvis"),
         default="berka",
     )
     args = parser.parse_args()
@@ -97,6 +124,7 @@ if __name__ == "__main__":
         "complete-journey": read_complete_journey,
         "online-retail-ii": read_online_retail,
         "m5": read_m5_monthly_sales,
+        "moneyvis": read_moneyvis,
     }[args.dataset]
     monthly, _ = reader(args.transactions)
     accounts, tested, results = evaluate(monthly, berka_test_only=berka)
