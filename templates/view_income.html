@@ -2,7 +2,7 @@
 {% from "finance_macros.html" import stored_amount %}
 {% block title %}Income{% endblock %}
 {% block content %}
-<header class="overview-header"><div><h1>Income</h1><p>{{ income|length }} {{ 'record' if income|length == 1 else 'records' }}</p></div>
+<header class="overview-header"><div><h1>Income</h1><p>{{ total }} {{ 'record' if total == 1 else 'records' }}</p></div>
     <a class="ds-button primary" href="{{ url_for('add_income') }}">Add income</a></header>
 <section class="surface overview-panel">
     {% if income %}
@@ -12,6 +12,15 @@
             <tbody>{% for record in income %}<tr><td>{{ record[4] }}</td><td>{{ record[2] }}</td><td>{{ stored_amount(record[3]) }}</td><td><a href="{{ url_for('add_income', record_id=record[0]) }}">Edit</a></td></tr>{% endfor %}</tbody>
         </table>
     </div>
+    {% if pages > 1 %}
+    <nav class="pagination-bar" aria-label="Income pages">
+        <span>Page {{ page }} of {{ pages }}</span>
+        <div class="actions">
+            {% if page > 1 %}<a class="ds-button" href="{{ url_for('view_income', page=page-1) }}" rel="prev">Previous</a>{% endif %}
+            {% if page < pages %}<a class="ds-button" href="{{ url_for('view_income', page=page+1) }}" rel="next">Next</a>{% endif %}
+        </div>
+    </nav>
+    {% endif %}
     {% else %}<p class="muted">No income recorded yet.</p>{% endif %}
 </section>
 {% endblock %}

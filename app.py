@@ -43,8 +43,8 @@ from models import (
     get_expense_page,
     get_goal,
     get_goals_by_user_id,
-    get_income_by_user_id,
     get_income_entry,
+    get_income_page,
     get_latest_expense,
     get_recurring_expense,
     get_recurring_expenses,
@@ -535,8 +535,11 @@ def view_income():
     if "user_id" not in session:
         return redirect(url_for("login"))
 
-    income = get_income_by_user_id(session["user_id"])
-    return render_template("view_income.html", income=income)
+    page = max(request.args.get("page", 1, type=int), 1)
+    income, page, pages, total = get_income_page(session["user_id"], page)
+    return render_template(
+        "view_income.html", income=income, page=page, pages=pages, total=total
+    )
 
 
 @app.route("/predict_expenses", methods=["GET", "POST"])

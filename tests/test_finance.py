@@ -208,6 +208,31 @@ class FinanceTest(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             create_expense(99, "Fixture", "3.50", "2026-01-01", "")
 
+    def test_income_pagination_has_stable_order_and_account_isolation(self):
+        from models import create_income, get_user_by_username
+
+        self.sign_in(self.client, "income-owner")
+        other = self.app.test_client()
+        self.sign_in(other, "income-other")
+        uid = get_user_by_username("income-owner")[0]
+        outsider = get_user_by_username("income-other")[0]
+        for index in range(41):
+            create_income(uid, f"Fixture {index:03}", "0.10", "2026-01-01")
+        create_income(outsider, "Unrelated income", "500", "2026-01-02")
+        first = self.client.get("/view_income?page=-4")
+        self.assertIn(b"Page 1 of 2", first.data)
+        self.assertIn(b"41 records", first.data)
+        self.assertIn(b"Fixture 040", first.data)
+        self.assertNotIn(b"Fixture 000", first.data)
+        self.assertNotIn(b"Unrelated income", first.data)
+        self.assertEqual(first.data.count(b'/edit"'), 40)
+        last = self.client.get("/view_income?page=999999999999999999999")
+        self.assertIn(b"Page 2 of 2", last.data)
+        self.assertIn(b"Fixture 000", last.data)
+        self.assertIn(b"/income/1/edit", last.data)
+        self.assertEqual(last.data.count(b'/edit"'), 1)
+        self.assertIn(b"Unrelated income", other.get("/view_income").data)
+
     def test_goal_and_income_forms_and_views(self):
         self.sign_in(self.client, "test-account")
         self.assertEqual(

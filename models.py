@@ -61,6 +61,11 @@ class SubmissionConflict(ValueError):
     pass
 
 
+_INCOME_PAGE_INDEX = (
+    "CREATE INDEX IF NOT EXISTS income_user_date_idx ON income (user_id, date, id)"
+)
+
+
 # Initialize the database
 def init_db():
     with closing(create_connection()) as conn, conn:
@@ -74,6 +79,7 @@ def init_db():
             )
         """)
         if LedgerAmounts(conn).integer:
+            conn.execute(_INCOME_PAGE_INDEX)
             return
         conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
@@ -128,7 +134,7 @@ def init_db():
         conn.execute(
             "CREATE INDEX IF NOT EXISTS expenses_user_date_idx ON expenses (user_id, date)"
         )
-        conn.execute("CREATE INDEX IF NOT EXISTS income_user_idx ON income (user_id)")
+        conn.execute(_INCOME_PAGE_INDEX)
         conn.execute("CREATE INDEX IF NOT EXISTS goals_user_idx ON goals (user_id)")
     ensure_column("users", "profile_image")
     ensure_column("expenses", "description")
@@ -231,15 +237,27 @@ def create_income(user_id, source, amount, date, *, record_id=None, submission_i
         )
 
 
-def get_income_by_user_id(user_id):
-    with closing(create_connection()) as conn:
-        money = LedgerAmounts(conn)
-        rows = conn.execute(
-            f"SELECT id, user_id, source, {money.column()}, date FROM income "
-            "WHERE user_id = ? ORDER BY date DESC, id DESC",
-            (user_id,),
+def get_income_page(user_id, page):
+    size = 40
+    with closing(create_connection()) as db:
+        db.execute("BEGIN")
+        money = LedgerAmounts(db)
+        total = db.execute(
+            "SELECT count(*) FROM income WHERE user_id = ?", (user_id,)
+        ).fetchone()[0]
+        pages = max(1, (total + size - 1) // size)
+        page = min(page, pages)
+        rows = list(
+            money.rows(
+                db.execute(
+                    f"SELECT id, user_id, source, {money.column()}, date FROM income "
+                    "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ? OFFSET ?",
+                    (user_id, size, (page - 1) * size),
+                ),
+                3,
+            )
         )
-        return list(money.rows(rows, 3))
+    return rows, page, pages, total
 
 
 def get_expenses_fortbl_by_user_id(user_id):
