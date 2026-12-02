@@ -815,3 +815,8 @@ body {
     .accuracy-chart li { grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .6rem; }
     .accuracy-pair { grid-column: 1 / -1; grid-row: 2; }
 }
+
+.tolerance-table { margin-bottom: .85rem; }
+.tolerance-table tbody th { background: transparent; }
+.tolerance-table tbody tr:nth-child(2) { background: #eaf3ef; }
+.tolerance-table :is(td, th):not(:first-child) { text-align: right; white-space: nowrap; }

@@ -118,15 +118,25 @@
 <section class="surface overview-panel forecast-accuracy" aria-labelledby="accuracy-title">
     <h2 id="accuracy-title">Forecast accuracy by month</h2>
     <p class="muted">Each bar shows how far the estimate was from the recorded amount. Shorter is better.</p>
-    {% set model_hits, baseline_hits, eligible = forecast.within_ten_percent() %}
+    {% set tolerance_rows, eligible = forecast.tolerance_summary() %}
     {% if eligible %}
-    <dl class="trend-comparison">
-        <div><dt>Model within 10%</dt><dd>{{ model_hits }} of {{ eligible }} months</dd></div>
-        <div><dt>Baseline within 10%</dt><dd>{{ baseline_hits }} of {{ eligible }} months</dd></div>
-    </dl>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Forecasts within each error tolerance">
+        <table class="ledger-table tolerance-table">
+            <thead><tr><th scope="col">Maximum error</th><th scope="col">Model</th><th scope="col">Baseline</th></tr></thead>
+            <tbody>
+            {% for tolerance, model_hits, baseline_hits in tolerance_rows %}
+            <tr>
+                <th scope="row">±{{ tolerance }}%</th>
+                <td><strong>{{ model_hits }}/{{ eligible }}</strong> · {{ '%.0f'|format(100 * model_hits / eligible) }}%</td>
+                <td><strong>{{ baseline_hits }}/{{ eligible }}</strong> · {{ '%.0f'|format(100 * baseline_hits / eligible) }}%</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% endif %}
     {% if eligible < forecast.backtest|length %}
-    <p class="muted">{{ forecast.backtest|length - eligible }} zero-spend months excluded from the percentage comparison. Their dollar errors are shown below.</p>
+    <p class="muted">{{ forecast.backtest|length - eligible }} months with zero net expenses excluded from the percentage comparison. Their dollar errors are shown below.</p>
     {% endif %}
     <p class="muted">These are historical results. The upcoming month's error can only be measured after it closes.</p>
     <div class="accuracy-legend"><span>Model error</span><span>Baseline error</span></div>

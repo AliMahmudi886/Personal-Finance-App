@@ -33,21 +33,21 @@ class Forecast:
             return None
         return (self.baseline_error - self.mean_error) / self.baseline_error * 100
 
-    def within_ten_percent(self):
-        eligible = [
-            (actual, estimate, baseline)
+    def tolerance_summary(self):
+        errors = [
+            (abs(estimate - actual) * 100, abs(baseline - actual) * 100, abs(actual))
             for _, actual, estimate, baseline in self.backtest
             if actual != 0
         ]
-        model_hits = sum(
-            abs(estimate - actual) * 10 <= abs(actual)
-            for actual, estimate, _ in eligible
-        )
-        baseline_hits = sum(
-            abs(baseline - actual) * 10 <= abs(actual)
-            for actual, _, baseline in eligible
-        )
-        return model_hits, baseline_hits, len(eligible)
+        rows = [
+            (
+                tolerance,
+                sum(model <= actual * tolerance for model, _, actual in errors),
+                sum(base <= actual * tolerance for _, base, actual in errors),
+            )
+            for tolerance in (5, 10, 20)
+        ]
+        return rows, len(errors)
 
     def backtest_chart(self):
         rows = [

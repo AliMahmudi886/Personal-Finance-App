@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -22,6 +23,20 @@ def history_for(values):
 
 
 class ForecastTest(unittest.TestCase):
+    def test_tolerance_summary_includes_boundary_and_excludes_zero_actual(self):
+        forecast = build_forecast(history_for([100] * MIN_HISTORY), date(2026, 8, 1))
+        forecast = replace(
+            forecast,
+            backtest=[
+                ("2026-04", Decimal(100), Decimal(105), Decimal(90)),
+                ("2026-05", Decimal(-100), Decimal(-89), Decimal(-121)),
+                ("2026-06", Decimal(0), Decimal(0), Decimal(0)),
+            ],
+        )
+        self.assertEqual(
+            forecast.tolerance_summary(), ([(5, 1, 0), (10, 1, 1), (20, 2, 1)], 2)
+        )
+
     def test_excludes_open_and_future_entries_and_stops_at_a_gap(self):
         history = closed_month_history(
             [
