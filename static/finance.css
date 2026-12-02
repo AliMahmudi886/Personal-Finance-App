@@ -743,3 +743,24 @@ body {
     .planning-arrow { transition: translate 160ms ease; }
     .planning-card:is(:hover, :focus-visible) .planning-arrow { translate: 3px 0; }
 }
+
+.forecast-trend { background: linear-gradient(160deg, #f8faf9, #edf4f0); border: 1px solid #dce8e2; }
+.forecast-trend svg { overflow: visible; }
+.forecast-trend svg text { fill: #465f59; font-size: 13px; font-variant-numeric: tabular-nums; }
+.trend-guide { stroke: #d7e4de; }
+.trend-future { fill: #f1e8d8; }
+.trend-point { fill: #2f6d5b; stroke: #fff; stroke-width: 1.5; cursor: pointer; }
+.trend-point:is(:hover, :focus-visible) { stroke: #162e2a; stroke-width: 3; }
+.trend-point.trend-estimate { fill: #80592e; }
+.trend-selection {
+    display: block;
+    margin-top: .75rem;
+    padding: .55rem .8rem;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+    .forecast-trend svg text { font-size: 17px; }
+}

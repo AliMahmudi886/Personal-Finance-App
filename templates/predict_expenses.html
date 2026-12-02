@@ -45,22 +45,6 @@
         {% endif %}
     </article>
 </section>
-<section class="surface overview-panel scenario-panel" aria-labelledby="scenario-title">
-    <h2 id="scenario-title">What-if estimate</h2>
-    <p class="muted">Add a change that isn’t already reflected in the forecast for {{ forecast.target }}. Use a negative amount to reduce expenses. This calculation is temporary.</p>
-    <form method="post" action="{{ url_for('predict_expenses') }}" class="date-fields">
-        <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
-        <input name="target" type="hidden" value="{{ forecast.target }}">
-        <label for="adjustment">Expense change ($)
-            <input id="adjustment" name="adjustment" type="number" step="0.01" inputmode="decimal" value="{{ adjustment_input }}" required>
-        </label>
-        <button class="ds-button primary" type="submit">Calculate</button>
-        {% if scenario is not none %}<a class="ds-button" href="{{ url_for('predict_expenses') }}">Clear</a>{% endif %}
-    </form>
-    {% if scenario is not none %}
-    <p role="status"><strong>Adjusted estimate for {{ forecast.target }}: {{ money(scenario) }}</strong></p>
-    {% endif %}
-</section>
 {% if forecast.mean_error > forecast.baseline_error %}
 <p class="surface notice" role="status">The model had higher historical error than repeating the last closed month over these tests.</p>
 {% endif %}
@@ -70,18 +54,38 @@
     {% if forecast.typical_error is not none %}
     <p class="section-note">Historical error reference: <strong>±{{ money(forecast.typical_error) }}</strong>. This is the 80th percentile of past absolute errors, with {{ forecast.backtest|length }} observations.</p>
     {% endif %}
-    {% set recorded, estimate, zero = forecast.trend_points() %}
+    {% set recorded, estimate, ticks, zero = forecast.trend_points() %}
     <figure class="forecast-trend">
-        <svg viewBox="0 0 600 162" aria-hidden="true">
-            <line class="trend-zero" x1="20" x2="580" y1="{{ zero }}" y2="{{ zero }}"/>
-            <polyline class="trend-recorded" points="{% for x, y in recorded %}{{ x }},{{ y }} {% endfor %}"/>
-            <line class="trend-projection" x1="{{ recorded[-1][0] }}" y1="{{ recorded[-1][1] }}" x2="{{ estimate[0] }}" y2="{{ estimate[1] }}"/>
-            <circle class="trend-estimate" cx="{{ estimate[0] }}" cy="{{ estimate[1] }}" r="6"/>
+        <svg viewBox="0 0 620 235" aria-label="Monthly net expenses in dollars">
+            <defs>
+                <linearGradient id="recorded-fill" x2="0" y2="1">
+                    <stop stop-color="#418474" stop-opacity=".26"/>
+                    <stop offset="1" stop-color="#418474" stop-opacity=".03"/>
+                </linearGradient>
+            </defs>
+            <rect class="trend-future" x="{{ recorded[-1][2] }}" y="16" width="{{ 597 - recorded[-1][2] }}" height="181" rx="8"/>
+            {% for value, y in ticks %}
+            <line class="trend-guide" x1="79" x2="597" y1="{{ y }}" y2="{{ y }}"/>
+            <text x="73" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ money(value) }}</text>
+            {% endfor %}
+            <line class="trend-zero" x1="79" x2="597" y1="{{ zero }}" y2="{{ zero }}"/>
+            <polygon fill="url(#recorded-fill)" points="79,{{ zero }} {% for period, value, x, y in recorded %}{{ x }},{{ y }} {% endfor %}{{ recorded[-1][2] }},{{ zero }}"/>
+            <polyline class="trend-recorded" points="{% for period, value, x, y in recorded %}{{ x }},{{ y }} {% endfor %}"/>
+            <line class="trend-projection" x1="{{ recorded[-1][2] }}" y1="{{ recorded[-1][3] }}" x2="{{ estimate[2] }}" y2="{{ estimate[3] }}"/>
+            {% for period, value, x, y in recorded + [estimate] %}
+            <circle class="trend-point{{ ' trend-estimate' if loop.last else '' }}" cx="{{ x }}" cy="{{ y }}" r="{{ 6 if loop.last else 4 }}" tabindex="0" role="button"
+                aria-label="{{ 'Estimate' if loop.last else 'Recorded' }} · {{ period }} · {{ money(value) }}">
+                <title>{{ period }} · {{ money(value) }}</title>
+            </circle>
+            {% if loop.index0 % 4 == 0 or loop.last %}
+            <text x="{{ x }}" y="221" text-anchor="{{ 'end' if loop.last else 'middle' }}">{{ period }}</text>
+            {% endif %}
+            {% endfor %}
         </svg>
-        <figcaption>
-            <span>Recorded expenses</span><span>Estimated {{ forecast.target }}</span>
-        </figcaption>
+        <figcaption><span>Recorded expenses</span><span>Estimated {{ forecast.target }}</span></figcaption>
+        <output class="trend-selection" aria-live="polite">Estimate · {{ forecast.target }} · {{ money(forecast.amount) }}</output>
     </figure>
+    <script src="{{ url_for('static', filename='forecast-chart.js') }}"></script>
     <ul class="forecast-chart" id="expenseChart" aria-label="Recorded expenses and forecast">
         {% for period, value, width in forecast.chart_rows() %}
         <li class="{{ 'forecast-estimate' if loop.last else '' }}">
@@ -109,6 +113,22 @@
             {% endfor %}</tbody></table>
         </div>
     </details>
+</section>
+<section class="surface overview-panel scenario-panel" aria-labelledby="scenario-title">
+    <h2 id="scenario-title">What-if estimate</h2>
+    <p class="muted">Add a change that isn’t already reflected in the forecast for {{ forecast.target }}. Use a negative amount to reduce expenses. This calculation is temporary.</p>
+    <form method="post" action="{{ url_for('predict_expenses') }}" class="date-fields">
+        <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+        <input name="target" type="hidden" value="{{ forecast.target }}">
+        <label for="adjustment">Expense change ($)
+            <input id="adjustment" name="adjustment" type="number" step="0.01" inputmode="decimal" value="{{ adjustment_input }}" required>
+        </label>
+        <button class="ds-button primary" type="submit">Calculate</button>
+        {% if scenario is not none %}<a class="ds-button" href="{{ url_for('predict_expenses') }}">Clear</a>{% endif %}
+    </form>
+    {% if scenario is not none %}
+    <p role="status"><strong>Adjusted estimate for {{ forecast.target }}: {{ money(scenario) }}</strong></p>
+    {% endif %}
 </section>
 {% endif %}
 {% endblock %}
