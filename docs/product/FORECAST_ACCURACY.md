@@ -309,3 +309,16 @@ Use `python forecast_coverage_benchmark.py PATH_TO_WORKBOOK --dataset online-ret
 | Eighth step | 74 / 93 | 79.57% | 8 | 11 | 7,323.75 | 9,963.03 |
 
 The candidate covered one additional month, increased mean width by 2.73%, and reduced mean interval score by 0.22%. The 93 eligible months come from 37 repeat customers. Observations from the same customer can be related, and purchases at one retailer do not measure total household spending. The result is directionally consistent with the earlier benchmarks. The application still uses the current rule.
+
+### Eighth-step external validation on M5 retail sales
+
+Run `python forecast_coverage_benchmark.py PATH_TO_M5_ZIP --dataset m5` with NumPy. The [M5 archive on Zenodo](https://zenodo.org/records/12636070) matched the published MD5 `86f57416a314197f40a17cc6fc60cbb4` and had SHA-256 `0349ba38a2efd30d0f5acc6394c1110e140e1a990c650d7b5ca44c5b25dd12f5`. The reader uses all 30,490 item-store series, multiplies daily units by the corresponding weekly listed price, and aggregates into calendar months by coded store and department. It excludes incomplete boundary months and fails on missing listed prices for nonzero sales. These are estimated listed-price sales values, not individual customer expenses or observed checkout totals. See the [competition guide](https://github.com/Mcompetitions/M5-methods/blob/master/M5-Competitors-Guide.pdf).
+
+The already-fixed eighth-step and current rules use identical forecasts and 3,010 eligible months from 70 store-department series. Neither rule was fitted to M5 outcomes.
+
+| Method | Inside / tested | Coverage | Below | Above | Mean width (USD) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 2,289 / 3,010 | 76.05% | 228 | 493 | 12,904.34 | 20,282.68 |
+| Eighth step | 2,313 / 3,010 | 76.84% | 220 | 477 | 13,255.60 | 20,239.20 |
+
+The eighth step covers 24 additional series-months, increases average width by 2.72%, and lowers mean interval score by 0.21%. Coverage remains 3.16 percentage points short of 80%. Shared stores and calendar months introduce dependence between observations. This measures transfer to aggregate retail series. The application still uses its current rule.
