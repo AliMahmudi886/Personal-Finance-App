@@ -1,17 +1,31 @@
 {% extends "base.html" %}
 {% from "finance_macros.html" import money %}
 {% block title %}Overview{% endblock %}
+{% block main_class %} dashboard-main{% endblock %}
 {% block content %}
 {% if not g.user %}
-<section class="surface welcome">
+<section class="surface welcome dashboard-welcome">
     <h1>Make sense of your money.</h1>
     <p>Record income and expenses, follow your goals, and see how your cash flow changes over time.</p>
     <div class="actions"><a class="ds-button primary" href="{{ url_for('register') }}">Create an account</a><a class="ds-button" href="{{ url_for('login') }}">Sign in</a></div>
 </section>
 {% else %}
-<header class="overview-header">
-    <div><h1>Financial overview</h1><p>{{ start.strftime('%b %d, %Y') }} – {{ end.strftime('%b %d, %Y') }}</p></div>
-    <div class="actions"><a class="ds-button" href="{{ url_for('add_income') }}">Add income</a><a class="ds-button primary" href="{{ url_for('add_expense') }}">Add expense</a></div>
+<header class="dashboard-hero">
+    <div class="dashboard-heading">
+        <h1>Financial overview</h1>
+        <p>{{ start.strftime('%b %d, %Y') }} – {{ end.strftime('%b %d, %Y') }}</p>
+    </div>
+    {% if not report_error %}
+    <div class="dashboard-net">
+        <h2>Net cash flow</h2>
+        <p>{{ money(report.cash_flow) }}</p>
+        <small>Income minus expenses</small>
+    </div>
+    {% endif %}
+    <div class="actions dashboard-actions">
+        <a class="ds-button primary" href="{{ url_for('add_expense') }}">+ Add expense</a>
+        <a class="ds-button" href="{{ url_for('add_income') }}">+ Add income</a>
+    </div>
 </header>
 <div class="period-controls">
     <nav class="period-nav" aria-label="Reporting period">
@@ -32,12 +46,19 @@
 {% if report_error %}
     <p class="surface notice" role="alert">This period contains a record with an invalid date or amount. Review the income and expense lists.</p>
 {% else %}
-<section class="metric-grid" aria-label="Cash flow summary">
-    <article class="surface metric"><h2>Income</h2><p>{{ money(report.income) }}</p><a href="{{ url_for('view_income', start=start, end=end) }}">View income</a></article>
-    <article class="surface metric"><h2>Expenses</h2><p>{{ money(report.expenses) }}</p><a href="{{ url_for('view_expenses', start=start, end=end) }}">View expenses</a></article>
-    <article class="surface metric cash-flow"><h2>Net cash flow</h2><p>{{ money(report.cash_flow) }}</p><small>Income minus expenses</small></article>
+<section class="metric-grid dashboard-metrics" aria-label="Cash flow summary">
+    <article class="surface metric dashboard-income">
+        <h2><span class="dashboard-direction" aria-hidden="true">&#8599;</span> Income</h2>
+        <p>{{ money(report.income) }}</p>
+        <a href="{{ url_for('view_income', start=start, end=end) }}">View income <span aria-hidden="true">&rarr;</span></a>
+    </article>
+    <article class="surface metric dashboard-expenses">
+        <h2><span class="dashboard-direction" aria-hidden="true">&#8601;</span> Expenses</h2>
+        <p>{{ money(report.expenses) }}</p>
+        <a href="{{ url_for('view_expenses', start=start, end=end) }}">View expenses <span aria-hidden="true">&rarr;</span></a>
+    </article>
 </section>
-<div class="overview-grid">
+<div class="overview-grid dashboard-grid">
 <section class="surface overview-panel">
     <h2>Monthly cash flow</h2>
     {% if report.trend %}
@@ -74,7 +95,7 @@
     </ul>
     {% else %}<p class="muted">No expenses in this period.</p>{% endif %}
 </section>
-<section class="surface overview-panel">
+<section class="surface overview-panel dashboard-activity">
     <h2>Recent activity</h2>
     {% if report.recent %}
     <ul class="activity-list">

@@ -157,3 +157,72 @@ body > .navbar { background: #132f29; }
 
 .scenario-panel { margin-bottom: 1rem; }
 .scenario-panel .date-fields { padding-inline: 0; }
+
+/* Financial overview */
+.dashboard-main { max-width: 1280px; }
+.dashboard-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    padding: clamp(1.4rem, 4vw, 3rem);
+    border-radius: 26px;
+    background: linear-gradient(118deg, #102d26 12%, #144736 66%, #235c45);
+    color: #f4fbf6;
+}
+.dashboard-hero::before, .dashboard-welcome::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 25rem;
+    aspect-ratio: 1;
+    top: -10rem;
+    right: -5rem;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, transparent 0 17px, #bdf2cc29 18px 19px, transparent 20px 29px);
+    pointer-events: none;
+}
+.dashboard-heading h1 { margin: 0 0 .4rem; font-size: clamp(1.9rem, 5vw, 3.2rem); line-height: 1.05; letter-spacing: -.055em; font-weight: 760; }
+.dashboard-heading p { margin: 0; color: #d3ebdc; font-size: .95rem; }
+.dashboard-net { grid-row: 2; min-width: 0; }
+.dashboard-net h2 { margin: 0; color: #cde9d7; font-size: .94rem; font-weight: 650; }
+.dashboard-net p { margin: .25rem 0 0; font-size: clamp(2.35rem, 7vw, 5.3rem); font-weight: 780; letter-spacing: -.07em; line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-net small { color: #d3ebdc; }
+.dashboard-actions { grid-column: 2; grid-row: 2; align-self: end; }
+.dashboard-actions .ds-button { border-color: #b6d6c3; }
+.dashboard-actions .primary { background: #d3f7a4; color: #162e24; border-color: #d3f7a4; }
+.dashboard-actions .primary:hover { background: #baf183; }
+.dashboard-main .period-controls { margin: 1.15rem 0; }
+.dashboard-main .period-nav { border: 1px solid var(--line); background: var(--surface); padding: .2rem; border-radius: 13px; }
+.dashboard-main .period-nav [aria-current] { background: #def1e5; }
+.dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard-metrics .metric { padding: clamp(1rem, 2.5vw, 1.65rem); border-radius: 20px; }
+.dashboard-metrics h2 { display: flex; align-items: center; gap: .55rem; }
+.dashboard-direction { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #e4f5e9; color: #15583d; }
+.dashboard-expenses .dashboard-direction { background: #fff0dd; color: #85531d; }
+.dashboard-metrics .metric p { font-variant-numeric: tabular-nums; }
+.dashboard-grid { align-items: start; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.dashboard-grid .overview-panel { border-radius: 20px; }
+.dashboard-grid .overview-panel h2 { font-size: 1.25rem; letter-spacing: -.025em; }
+.dashboard-grid .trend-row { grid-template-columns: 3.8rem minmax(0, 1fr); }
+.dashboard-grid .trend-line { min-height: 32px; border-radius: .3rem; grid-template-columns: minmax(0, 1fr) minmax(0, auto); overflow-wrap: anywhere; }
+.dashboard-grid .trend-line:hover { background: #edf6f1; }
+.dashboard-grid .track { height: .65rem; }
+.dashboard-grid .track span { background: #238966; }
+.dashboard-grid .outflow .track span { background: #aa6834; }
+.dashboard-activity { grid-column: 1 / -1; }
+.dashboard-activity .activity-list li { align-items: center; }
+.dashboard-grid .activity-list a { color: var(--accent); text-decoration: underline; }
+.dashboard-welcome { position: relative; isolation: isolate; overflow: hidden; background: #12392e; color: #f4fbf6; border-radius: 26px; }
+.dashboard-welcome p { color: #d3ebdc; }
+.dashboard-welcome .primary { background: #d3f7a4; color: #162e24; border-color: #d3f7a4; }
+.dashboard-welcome .primary:hover { background: #baf183; }
+@media (max-width: 700px) {
+    .dashboard-hero, .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-actions { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 360px) {
+    .dashboard-metrics { grid-template-columns: minmax(0, 1fr); }
+}
