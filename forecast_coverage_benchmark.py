@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
+from erim_coverage_data import read_erim_weekly_spending
 from forecast import (
     HORIZON,
     MAX_TEST_MONTHS,
@@ -114,7 +115,14 @@ if __name__ == "__main__":
     parser.add_argument("transactions", type=Path)
     parser.add_argument(
         "--dataset",
-        choices=("berka", "complete-journey", "online-retail-ii", "m5", "moneyvis"),
+        choices=(
+            "berka",
+            "complete-journey",
+            "online-retail-ii",
+            "m5",
+            "moneyvis",
+            "erim",
+        ),
         default="berka",
     )
     args = parser.parse_args()
@@ -125,6 +133,7 @@ if __name__ == "__main__":
         "online-retail-ii": read_online_retail,
         "m5": read_m5_monthly_sales,
         "moneyvis": read_moneyvis,
+        "erim": read_erim_weekly_spending,
     }[args.dataset]
     monthly, _ = reader(args.transactions)
     accounts, tested, results = evaluate(monthly, berka_test_only=berka)

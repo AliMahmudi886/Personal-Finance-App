@@ -333,3 +333,16 @@ MoneyVis is a public anonymized retail-bank record spanning seven years. The [au
 | Eighth step | 52 / 63 | 82.54% | 4 | 7 | 6,215.24 | 12,995.78 |
 
 The fixed eighth-step rule covers one more month, but moves coverage away from 80%, increases mean width by 9.97%, and worsens the interval score by 1.89%. Both methods use identical point predictions and eligible months. The app keeps the current interval rule.
+
+### Eighth-step external validation on the Nielsen ERIM household panel
+
+Data are from the Kilts Center for Marketing at the University of Chicago Booth School of Business. Use the [ERIM Single-Source Catsup archive](https://www.chicagobooth.edu/boothsitecore/docs/acnpanel/raw_files/ssource/catsup/catsup.zip), SHA-256 `fddc9f74265cf3db602b7f5adeb74f78cf0f86824530e1ae95e69c9d8fbef8b5`. The [ERIM file guide](https://kiltsdata.chicagobooth.edu/docs/datasets/nielsen-erim-panel/data-files/) identifies F6 as weekly household food and drug store expenditure. The experiment reads only the 454,500 F6 records and retains household codes only in memory to group observations. No source transactions or household codes are published.
+
+Run `python forecast_coverage_benchmark.py PATH_TO_ERIM_ZIP --dataset erim`. The 156 source weeks are consecutive. Assign each Sunday-start week to the calendar month containing its Wednesday, discard the first and last observed months, and require every assigned week to be present for each included household-month. The existing coverage evaluator splits at missing months. Both methods use identical point forecasts and eligible months. The eighth-step weight was fixed before this comparison.
+
+| Method | Inside / tested | Coverage | Below | Above | Mean width (USD) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 2,999 / 3,981 | 75.33% | 492 | 490 | 255.36 | 437.33 |
+| Eighth step | 3,058 / 3,981 | 76.81% | 459 | 464 | 265.80 | 434.74 |
+
+The 3,981 eligible periods come from 519 households. The candidate covers 59 additional household-months, increases average width by 4.09%, and lowers mean interval score by 0.59%. Coverage remains 3.19 percentage points short of 80%. The panel reflects recorded food and drug store spending, and the week-to-month assignment approximates calendar totals. The app retains the current interval rule.
