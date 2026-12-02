@@ -33,3 +33,4 @@
 - Reuse the parsed date for adjacent same-day rows and bound parsed amount reuse to 256 values per scan. Two 50,000-row synthetic Windows fixtures produced identical monthly series. Median of five uninstrumented calls was 0.1312 s to 0.0724 s with repeated amounts and 0.1356 s to 0.1151 s with distinct amounts. Separate tracemalloc peaks were 0.1197 to 0.1211 MiB and 0.1196 to 0.2079 MiB respectively.
 - Added a category spending breakdown with net refunds and exact category drill-down that preserves date range, search and pagination.
 - Keep ledger date range, expense category/search and pagination when opening an edit form, cancelling it or saving changes.
+- Added a shared date-range form to income and expense lists and a link back to the cash-flow report for the active period. Existing expense search and category state are kept when dates change.

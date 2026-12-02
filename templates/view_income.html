@@ -1,15 +1,10 @@
 {% extends "base.html" %}
-{% from "finance_macros.html" import stored_amount %}
+{% from "finance_macros.html" import ledger_date_filter, stored_amount %}
 {% block title %}Income{% endblock %}
 {% block content %}
 <header class="overview-header"><div><h1>Income</h1><p>{{ total }} {{ 'record' if total == 1 else 'records' }}</p></div>
     <a class="ds-button primary" href="{{ url_for('add_income') }}">Add income</a></header>
-{% if start %}
-<div class="actions">
-    <p>Showing {{ start }} through {{ end }}</p>
-    <a href="{{ url_for('view_income') }}">Clear date range</a>
-</div>
-{% endif %}
+{{ ledger_date_filter('view_income', start, end) }}
 <section class="surface overview-panel">
     {% if income %}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Income records">

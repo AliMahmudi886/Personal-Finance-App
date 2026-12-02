@@ -613,6 +613,30 @@ class FinanceTest(unittest.TestCase):
                 self.client.get(f"/view_{ledger}?start=2026-01-01").status_code, 400
             )
 
+    def test_ledger_date_controls_keep_other_filters_and_link_back(self):
+        from models import create_expense, get_user_by_username
+
+        self.sign_in(self.client, "filter-controls")
+        uid = get_user_by_username("filter-controls")[0]
+        create_expense(uid, "Food", "2.50", "2026-01-03", "Tea")
+        for ledger in ("income", "expenses"):
+            page = self.client.get(f"/view_{ledger}")
+            self.assertIn(b"Filter by date", page.data)
+            self.assertIn(b'name="start" value=""', page.data)
+            self.assertNotIn(b"View cash-flow report", page.data)
+        filtered = self.client.get(
+            "/view_expenses?start=2026-01-01&end=2026-01-06&q=Tea&category=Food"
+        )
+        self.assertIn(b'name="start" value="2026-01-01"', filtered.data)
+        self.assertIn(b'name="end" value="2026-01-06"', filtered.data)
+        self.assertIn(b'name="q" value="Tea"', filtered.data)
+        self.assertIn(b'name="category" value="Food"', filtered.data)
+        self.assertIn(b'href="/view_expenses?q=Tea&amp;category=Food"', filtered.data)
+        self.assertIn(
+            b'href="/?period=custom&amp;start=2026-01-01&amp;end=2026-01-06"',
+            filtered.data,
+        )
+
     def test_category_drilldown_keeps_refunds_and_matches_category_exactly(self):
         from html import unescape
 

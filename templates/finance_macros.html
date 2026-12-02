@@ -10,3 +10,23 @@
 {% endmacro %}
 {% macro money(value) %}{{ '-$' if value < 0 else '$' }}{{ '{:,.2f}'.format(value|abs) }}{% endmacro %}
 {% macro stored_amount(value) %}{% if value is number and value * 0 == 0 %}{{ money(value) }}{% else %}{{ value }}{% endif %}{% endmacro %}
+
+{% macro ledger_date_filter(endpoint, start, end, query=none, category=none) %}
+<details class="date-controls"{% if start %} open{% endif %}>
+    <summary>Filter by date</summary>
+    <form method="get" action="{{ url_for(endpoint) }}" class="date-fields">
+        {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+        {% if category is not none %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+        <label>From <input type="date" name="start" value="{{ start or '' }}" required></label>
+        <label>To <input type="date" name="end" value="{{ end or '' }}" required></label>
+        <button class="ds-button" type="submit">Apply dates</button>
+    </form>
+    {% if start %}
+    <div class="date-fields">
+        <p>Showing {{ start }} through {{ end }}</p>
+        <a class="ds-button" href="{{ url_for(endpoint, q=query or none, category=category) }}">Clear date range</a>
+        <a class="ds-button" href="{{ url_for('home', period='custom', start=start, end=end) }}">View cash-flow report</a>
+    </div>
+    {% endif %}
+</details>
+{% endmacro %}
