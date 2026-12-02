@@ -1,0 +1,39 @@
+{% macro field(name, label, type='text', value='', required=true, min=none, maxlength=none, hint=none) %}
+<div class="account-field">
+    <label for="{{ name }}">{{ label }}</label>
+    <input name="{{ name }}" id="{{ name }}" type="{{ type }}" value="{{ request.form.get(name, value) }}"
+        {% if required %}required{% endif %}{% if type == 'number' %} step="0.01" inputmode="decimal"{% endif %}
+        {% if min is not none %}min="{{ min }}"{% endif %}{% if maxlength is not none %} maxlength="{{ maxlength }}"{% endif %}
+        {% if hint %}aria-describedby="{{ name }}-hint"{% endif %}>
+    {% if hint %}<small id="{{ name }}-hint">{{ hint }}</small>{% endif %}
+</div>
+{% endmacro %}
+{% macro money(value) %}{{ '-$' if value < 0 else '$' }}{{ '{:,.2f}'.format(value).lstrip('-') }}{% endmacro %}
+{% macro stored_amount(value) %}{% if value is number and value * 0 == 0 %}{{ money(value) }}{% else %}{{ value }}{% endif %}{% endmacro %}
+
+{% macro ledger_date_filter(endpoint, start, end, query=none, category=none) %}
+<details class="date-controls"{% if start %} open{% endif %}>
+    <summary>Filter by date</summary>
+    <form method="get" action="{{ url_for(endpoint) }}" class="date-fields">
+        {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+        {% if category is not none %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+        <label>From <input type="date" name="start" value="{{ start or '' }}" required></label>
+        <label>To <input type="date" name="end" value="{{ end or '' }}" required></label>
+        <button class="ds-button" type="submit">Apply dates</button>
+    </form>
+    {% if start %}
+    <div class="date-fields">
+        <p>Showing {{ start }} through {{ end }}</p>
+        <a class="ds-button" href="{{ url_for(endpoint, q=query or none, category=category) }}">Clear date range</a>
+        <a class="ds-button" href="{{ url_for('home', period='custom', start=start, end=end) }}">View cash-flow report</a>
+    </div>
+    {% endif %}
+</details>
+{% endmacro %}
+
+
+{% macro ledger_subtotal(value, label) %}
+<p class="section-note"><strong>{{ label }}</strong>
+    {% if value is not none %}{{ money(value) }}{% else %}Unavailable due to an invalid stored amount.{% endif %}
+</p>
+{% endmacro %}

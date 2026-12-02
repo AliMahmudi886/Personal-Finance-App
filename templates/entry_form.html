@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block main_class %} account-main{% endblock %}
+{% block content %}
+<section class="surface account-panel" aria-labelledby="entry-heading">
+    <header class="account-heading">
+        <h1 id="entry-heading">{{ heading }}</h1>
+        <p>{{ description }}</p>
+    </header>
+    <form class="account-form" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if submission_id is defined %}<input type="hidden" name="submission_id" value="{{ submission_id }}">{% endif %}
+        {% block fields %}{% endblock %}
+        <div class="actions entry-actions">
+            <button class="ds-button primary" type="submit">{{ submit_label }}</button>
+            <a class="ds-button" href="{{ cancel_url if cancel_url is defined else url_for(cancel_endpoint) }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

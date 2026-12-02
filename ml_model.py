@@ -1,213 +1,184 @@
+import os
+from collections import defaultdict
+from contextlib import closing
+from datetime import date
+from decimal import Context, Decimal, InvalidOperation, localcontext
+from functools import lru_cache
+from math import isfinite
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import sqlite3
-from tensorflow.keras.models import Sequential, Model
-from tensorflow.keras.layers import LSTM, Dense
-from sklearn.preprocessing import MinMaxScaler
-from sklearn.ensemble import IsolationForest
-from sklearn.cluster import KMeans, AgglomerativeClustering, DBSCAN
-from sklearn.neighbors import NearestNeighbors
-from flask import Flask
-from tensorflow.keras.layers import Input
-
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
 from sklearn.decomposition import LatentDirichletAllocation
+from sklearn.ensemble import IsolationForest
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import MinMaxScaler
 from textblob import TextBlob
 
-app = Flask(__name__)
+from models import LEDGER_SUM_PRECISION, create_connection, expense_history
+
+CLUSTER_EXPENSE_LIMIT = 500
 
 
-def fetch_expense_data(user_id):
-    conn = sqlite3.connect('personal_finance.db')
-    query = "SELECT date, amount, description FROM expenses WHERE user_id = ?"
-    df = pd.read_sql_query(query, conn, params=(user_id,))
-    conn.close()
+def fetch_expense_data(user_id, *, recent_limit=None):
+    with closing(create_connection()) as conn:
+        rows = list(
+            expense_history(
+                conn, user_id, include_description=True, recent_limit=recent_limit
+            )
+        )
+    df = pd.DataFrame(rows, columns=["date", "amount", "description"])
 
     # Replace None with empty string in 'description' column
-    df['description'] = df['description'].fillna('')
+    df["description"] = df["description"].fillna("")
 
     # Ensure 'description' column is of type string
-    df['description'] = df['description'].astype(str)
+    df["description"] = df["description"].astype(str)
 
     return df
 
 
+class InvalidExpenseHistory(ValueError):
+    pass
 
 
-def train_lstm_model(user_id):
-    data = fetch_expense_data(user_id)
-    if data.empty or data.shape[0] < 2:
-        return None, None
+def monthly_expenses(user_id):
+    totals = defaultdict(Decimal)
 
-    data['date'] = pd.to_datetime(data['date'])
-    data.set_index('date', inplace=True)
-    data = data.resample('ME').sum()
+    @lru_cache(maxsize=256, typed=True)
+    def checked_amount(value):
+        amount = value if isinstance(value, Decimal) else Decimal(str(value))
+        if not amount.is_finite() or not isfinite(float(amount)):
+            raise ValueError("Invalid recorded amount")
+        return amount
 
-    scaler = MinMaxScaler(feature_range=(0, 1))
-    scaled_data = scaler.fit_transform(data[['amount']])
+    previous_date = None
+    try:
+        # Keep enough digits for sums across the legacy binary64 exponent range.
+        with (
+            localcontext(Context(prec=LEDGER_SUM_PRECISION)),
+            closing(create_connection()) as db,
+        ):
+            for entered_date, value in expense_history(db, user_id):
+                if entered_date != previous_date or previous_date is None:
+                    day = date.fromisoformat(entered_date)
+                    if day.isoformat() != entered_date:
+                        raise ValueError("Invalid recorded date")
+                    month = day.replace(day=1)
+                    previous_date = entered_date
+                totals[month] += checked_amount(value)
+        if not totals:
+            return pd.DataFrame({"amount": []}, index=pd.DatetimeIndex([], name="date"))
+        months = pd.date_range(min(totals), max(totals), freq="MS", name="date")
+        values = [float(totals.get(month.date(), 0)) for month in months]
+        if not all(map(isfinite, values)):
+            raise ValueError("Monthly amount exceeds analytics range")
+        return pd.DataFrame({"amount": values}, index=months + pd.offsets.MonthEnd())
+    except (InvalidOperation, TypeError, ValueError, OverflowError) as error:
+        raise InvalidExpenseHistory from error
 
-    X, y = [], []
-    for i in range(len(scaled_data) - 1):
-        X.append(scaled_data[i])
-        y.append(scaled_data[i + 1])
-    X, y = np.array(X), np.array(y)
-
-    if len(X) < 1:
-        return None, None
-
-    X = np.reshape(X, (X.shape[0], 1, X.shape[1]))
-
-    model = Sequential()
-    model.add(LSTM(units=50, return_sequences=True, input_shape=(X.shape[1], X.shape[2])))
-    model.add(LSTM(units=50))
-    model.add(Dense(1))
-
-    model.compile(loss='mean_squared_error', optimizer='adam')
-    model.fit(X, y, epochs=20, batch_size=1, verbose=2)
-
-    return model, scaler
-
-def predict_next_month_lstm(user_id, model, scaler):
-    if not model or not scaler:
-        return None
-
-    data = fetch_expense_data(user_id)
-    if data.empty:
-        return None
-
-    data['date'] = pd.to_datetime(data['date'])
-    data.set_index('date', inplace=True)
-    data = data.resample('ME').sum()
-
-    if data.shape[0] < 1:
-        return None
-
-    last_value = data['amount'].values[-1]
-    scaled_last_value = scaler.transform([[last_value]])
-    scaled_last_value = np.reshape(scaled_last_value, (1, 1, 1))
-
-    prediction = model.predict(scaled_last_value)
-    prediction = scaler.inverse_transform(prediction)
-    next_month_prediction = prediction[0, 0]
-
-    return next_month_prediction
 
 def detect_anomalies(user_id):
-    data = fetch_expense_data(user_id)
-    if data.empty:
-        return pd.DataFrame()
-
-    data['date'] = pd.to_datetime(data['date'])
-    data.set_index('date', inplace=True)
-    data = data.resample('ME').sum()
+    data = monthly_expenses(user_id)
 
     if data.shape[0] < 2:
         return pd.DataFrame()
 
-    model = IsolationForest(contamination=0.1)
-    data['anomaly'] = model.fit_predict(data[['amount']])
-    anomalies = data[data['anomaly'] == -1].drop(columns=['anomaly'])
+    model = IsolationForest(contamination=0.1, random_state=42)
+    data["anomaly"] = model.fit_predict(data[["amount"]])
+    anomalies = data[data["anomaly"] == -1].drop(columns=["anomaly"])
 
     return anomalies
 
 
-def recommend_savings_plan(user_id):
-    data = fetch_expense_data(user_id)
-    if data.empty:
-        return None
-
-    if data.shape[0] < 2:
-        return None
-
-    model = NearestNeighbors(n_neighbors=1)
-    model.fit(data[['amount']])
-
-    last_amount = data['amount'].values[-1]
-    recommendation = model.kneighbors([[last_amount]], return_distance=False)
-    recommended_amount = data.iloc[recommendation[0][0]]['amount']
-
-    return recommended_amount
-
-def train_autoencoder(user_id):
-    data = fetch_expense_data(user_id)
-    data['date'] = pd.to_datetime(data['date'])
-    data.set_index('date', inplace=True)
-    data = data.resample('M').sum()
-
-    if data.shape[0] < 2:
-        return None
+def _train_autoencoder(data):
+    from tensorflow.keras import Input, Model
+    from tensorflow.keras.layers import Dense
 
     scaler = MinMaxScaler()
     scaled_data = scaler.fit_transform(data)
 
     input_dim = scaled_data.shape[1]
-    encoding_dim = input_dim // 2
+    encoding_dim = max(1, input_dim // 2)
 
     input_layer = Input(shape=(input_dim,))
     encoder = Dense(encoding_dim, activation="tanh")(input_layer)
     decoder = Dense(input_dim, activation="linear")(encoder)
     autoencoder = Model(inputs=input_layer, outputs=decoder)
-    autoencoder.compile(optimizer='adam', loss='mean_squared_error')
-    autoencoder.fit(scaled_data, scaled_data, epochs=50, batch_size=8, shuffle=True, verbose=2)
+    autoencoder.compile(optimizer="adam", loss="mean_squared_error")
+    autoencoder.fit(
+        scaled_data, scaled_data, epochs=50, batch_size=8, shuffle=True, verbose=0
+    )
 
     return autoencoder, scaler
 
-def detect_anomalies_autoencoder(user_id, model, scaler):
-    data = fetch_expense_data(user_id)
-    data['date'] = pd.to_datetime(data['date'])
-    data.set_index('date', inplace=True)
-    data = data.resample('ME').sum()
 
+def detect_anomalies_autoencoder(user_id):
+    data = monthly_expenses(user_id)
     if data.shape[0] < 2:
         return None
 
+    ledger = Path(os.environ.get("FINANCE_DB_PATH", "personal_finance.db")).resolve()
+    history = tuple(zip(data.index, data["amount"], strict=True))
+    data["anomaly"] = _autoencoder_flags(ledger, user_id, history)
+    return data[data["anomaly"]]
+
+
+@lru_cache(maxsize=16)
+def _autoencoder_flags(ledger, user_id, history):
+    # The ledger and owner scope the cache key. Discard the model after producing flags.
+    months, amounts = zip(*history, strict=True)
+    data = pd.DataFrame({"amount": amounts}, index=months)
+    model, scaler = _train_autoencoder(data)
     scaled_data = scaler.transform(data)
-    predictions = model.predict(scaled_data)
+    predictions = model.predict(scaled_data, verbose=0)
     mse = np.mean(np.power(scaled_data - predictions, 2), axis=1)
-    anomaly_threshold = np.percentile(mse, 95)
-    data['anomaly'] = mse > anomaly_threshold
-
-    return data[data['anomaly']]
+    return tuple(mse > np.percentile(mse, 95))
 
 
-
-def cluster_expenses(user_id, method='kmeans', n_clusters=3):
-    data = fetch_expense_data(user_id)
-    if data.empty or 'amount' not in data.columns or 'description' not in data.columns:
+def cluster_expenses(user_id, method="kmeans", n_clusters=3):
+    if method not in {"kmeans", "hierarchical", "dbscan"} or not 2 <= n_clusters <= 20:
+        raise ValueError("Invalid clustering settings.")
+    data = fetch_expense_data(user_id, recent_limit=CLUSTER_EXPENSE_LIMIT)
+    data["amount"] = pd.to_numeric(data["amount"], errors="coerce")
+    tfidf = TfidfVectorizer(stop_words="english", max_features=1000)
+    analyzer = tfidf.build_analyzer()
+    meaningful = (
+        data["description"]
+        .map(lambda description: bool(analyzer(description)))
+        .astype(bool)
+    )
+    data = data.loc[meaningful & np.isfinite(data["amount"])].copy()
+    minimum_rows = 2 if method == "dbscan" else n_clusters
+    if len(data) < minimum_rows:
         return None
-
-    # Check if there are non-empty descriptions
-    if data['description'].str.strip().empty:
-        print("No non-empty descriptions found.")
-        return None
-
-    # Filter out rows with empty descriptions
-    data = data[data['description'].str.strip() != '']
-
-    # Text processing for NLP
-    tfidf = TfidfVectorizer(stop_words='english')
-    tfidf_matrix = tfidf.fit_transform(data['description'])
+    tfidf_matrix = tfidf.fit_transform(data["description"])
 
     # Topic Modeling
     lda = LatentDirichletAllocation(n_components=n_clusters, random_state=42)
     lda_matrix = lda.fit_transform(tfidf_matrix)
 
     # Sentiment Analysis
-    data['sentiment'] = data['description'].apply(lambda x: TextBlob(x).sentiment.polarity)
+    data["sentiment"] = data["description"].apply(
+        lambda x: TextBlob(x).sentiment.polarity
+    )
 
     # Combine features
-    combined_features = np.hstack((data[['amount']].values, lda_matrix, data[['sentiment']].values.reshape(-1, 1)))
+    combined_features = np.hstack(
+        (data[["amount"]].values, lda_matrix, data[["sentiment"]].values.reshape(-1, 1))
+    )
 
     # Clustering
-    if method == 'kmeans':
+    if method == "kmeans":
         model = KMeans(n_clusters=n_clusters, random_state=42)
-    elif method == 'hierarchical':
+    elif method == "hierarchical":
         model = AgglomerativeClustering(n_clusters=n_clusters)
-    elif method == 'dbscan':
+    elif method == "dbscan":
         model = DBSCAN(eps=0.5, min_samples=2)
     else:
         raise ValueError(f"Unknown method: {method}")
 
-    data['cluster'] = model.fit_predict(combined_features)
+    data["cluster"] = model.fit_predict(combined_features)
 
     return data
