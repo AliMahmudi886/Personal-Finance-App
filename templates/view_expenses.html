@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "finance_macros.html" import ledger_date_filter, stored_amount %}
+{% from "finance_macros.html" import ledger_date_filter, ledger_subtotal, stored_amount %}
 {% block title %}Expenses{% endblock %}
 {% block content %}
 <header class="overview-header"><div><h1>Expenses</h1><p>{{ total }} {{ 'record' if total == 1 else 'records' }}</p></div><a class="ds-button primary" href="{{ url_for('add_expense') }}">Add expense</a></header>
@@ -18,6 +18,7 @@
         <div class="actions"><input id="expense-query" type="search" name="q" value="{{ q }}" maxlength="100"><button class="ds-button" type="submit">Search</button>
         {% if q %}<a class="ds-button" href="{{ url_for('view_expenses', start=start, end=end, category=category) }}">Clear</a>{% endif %}</div>
     </form>
+    {% if start or category is not none or q %}{{ ledger_subtotal(subtotal, 'Net expenses matching filters') }}{% endif %}
     {% if expenses %}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Expense table">
         <table class="ledger-table">

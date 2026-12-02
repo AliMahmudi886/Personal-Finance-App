@@ -30,3 +30,10 @@
     {% endif %}
 </details>
 {% endmacro %}
+
+
+{% macro ledger_subtotal(value, label) %}
+<p class="section-note"><strong>{{ label }}</strong>
+    {% if value is not none %}{{ money(value) }}{% else %}Unavailable due to an invalid stored amount.{% endif %}
+</p>
+{% endmacro %}

@@ -2,6 +2,7 @@ import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
+from decimal import Context, Decimal, InvalidOperation, localcontext
 from hashlib import sha256
 
 from minor_unit_rehearsal import from_minor_units, to_minor_units
@@ -247,13 +248,33 @@ def _ledger_page_filter(user_id, start, end):
     ]
 
 
+def _ledger_page_totals(db, money, table, where, values):
+    if len(values) == 1:
+        count = db.execute(f"SELECT count(*) FROM {table} {where}", values).fetchone()[
+            0
+        ]
+        return count, None
+    count, subtotal = 0, Decimal(0)
+    rows = db.execute(f"SELECT {money.column()} FROM {table} {where}", values)
+    with localcontext(Context(prec=660)):
+        for count, (value,) in enumerate(rows, start=1):
+            if subtotal is None:
+                continue
+            try:
+                amount = Decimal(str(money.decode(value)))
+                subtotal = subtotal + amount if amount.is_finite() else None
+            except InvalidOperation:
+                subtotal = None
+    return count, subtotal
+
+
 def get_income_page(user_id, page, *, start=None, end=None):
     size = 40
     where, values = _ledger_page_filter(user_id, start, end)
     with closing(create_connection()) as db:
         db.execute("BEGIN")
         money = LedgerAmounts(db)
-        total = db.execute(f"SELECT count(*) FROM income {where}", values).fetchone()[0]
+        total, subtotal = _ledger_page_totals(db, money, "income", where, values)
         pages = max(1, (total + size - 1) // size)
         page = min(page, pages)
         rows = list(
@@ -266,7 +287,7 @@ def get_income_page(user_id, page, *, start=None, end=None):
                 3,
             )
         )
-    return rows, page, pages, total
+    return rows, page, pages, total, subtotal
 
 
 def get_expenses_fortbl_by_user_id(user_id):
@@ -451,9 +472,7 @@ def get_expense_page(user_id, query, page, *, start=None, end=None, category=Non
     with closing(create_connection()) as db:
         db.execute("BEGIN")
         money = LedgerAmounts(db)
-        total = db.execute(f"SELECT count(*) FROM expenses {where}", values).fetchone()[
-            0
-        ]
+        total, subtotal = _ledger_page_totals(db, money, "expenses", where, values)
         pages = max(1, (total + size - 1) // size)
         page = min(page, pages)
         rows = db.execute(
@@ -461,7 +480,7 @@ def get_expense_page(user_id, query, page, *, start=None, end=None, category=Non
                 ORDER BY date DESC, id DESC LIMIT ? OFFSET ?""",
             (*values, size, (page - 1) * size),
         ).fetchall()
-    return list(money.rows(rows, 3)), page, pages, total
+    return list(money.rows(rows, 3)), page, pages, total, subtotal
 
 
 def get_goal(user_id, goal_id):

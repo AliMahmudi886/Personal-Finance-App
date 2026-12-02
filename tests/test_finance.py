@@ -596,6 +596,8 @@ class FinanceTest(unittest.TestCase):
                 filtered + ("&q=Travel" if ledger == "expenses" else "")
             )
             self.assertIn(b"41 records", page.data)
+            subtotal = b"$30.75" if ledger == "expenses" else b"$51.25"
+            self.assertIn(subtotal, page.data)
             self.assertNotIn(b"Excluded salary", page.data)
             self.assertNotIn(b"Travel excluded", page.data)
             next_url = re.search(
@@ -607,6 +609,7 @@ class FinanceTest(unittest.TestCase):
                 self.assertIn("q=Travel", next_path)
             second = self.client.get(next_path)
             self.assertIn(b"Page 2 of 2", second.data)
+            self.assertIn(subtotal, second.data)
             self.assertIn(b"2026-01-01 through 2026-01-31", second.data)
             self.assertEqual(second.data.count(b"/edit"), 1)
             self.assertEqual(
@@ -665,6 +668,7 @@ class FinanceTest(unittest.TestCase):
         self.assertIsNotNone(link)
         records = self.client.get(unescape(link[1]))
         self.assertIn(b"2 records", records.data)
+        self.assertIn(b"$24.75", records.data)
         self.assertIn(b"Purchase fixture", records.data)
         self.assertIn(b"Refund fixture", records.data)
         self.assertNotIn(b"Outside", records.data)

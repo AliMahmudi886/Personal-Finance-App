@@ -326,7 +326,7 @@ def view_expenses():
     category = request.args.get("category")
     start, end = requested_date_range()
     page = max(request.args.get("page", 1, type=int), 1)
-    expenses, page, pages, total = get_expense_page(
+    expenses, page, pages, total, subtotal = get_expense_page(
         g.user["id"], query, page, start=start, end=end, category=category
     )
     return render_template(
@@ -337,6 +337,7 @@ def view_expenses():
         page=page,
         pages=pages,
         total=total,
+        subtotal=subtotal,
         start=start,
         end=end,
     )
@@ -565,7 +566,7 @@ def view_income():
 
     start, end = requested_date_range()
     page = max(request.args.get("page", 1, type=int), 1)
-    income, page, pages, total = get_income_page(
+    income, page, pages, total, subtotal = get_income_page(
         session["user_id"], page, start=start, end=end
     )
     return render_template(
@@ -574,6 +575,7 @@ def view_income():
         page=page,
         pages=pages,
         total=total,
+        subtotal=subtotal,
         start=start,
         end=end,
     )

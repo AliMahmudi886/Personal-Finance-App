@@ -34,3 +34,4 @@
 - Added a category spending breakdown with net refunds and exact category drill-down that preserves date range, search and pagination.
 - Keep ledger date range, expense category/search and pagination when opening an edit form, cancelling it or saving changes.
 - Added a shared date-range form to income and expense lists and a link back to the cash-flow report for the active period. Existing expense search and category state are kept when dates change.
+- Show a Decimal subtotal across all matching pages when ledger filters are active. Expense refunds net against purchases. The subtotal and visible rows are read in the same SQLite snapshot; a malformed stored amount makes the subtotal unavailable without hiding the records.
