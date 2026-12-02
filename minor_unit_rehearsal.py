@@ -1,8 +1,10 @@
 """Offline minor-unit migration rehearsal for disposable SQLite fixtures."""
 
+import json
 import os
 import sqlite3
 import tempfile
+from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date
@@ -318,3 +320,52 @@ def migrate_backup(backup, destination, *, scale):
             raise ValueError("Account and month totals changed during migration")
 
     _copy_new(backup, destination, migrate)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("inspect", "reconcile"):
+        command = commands.add_parser(name)
+        command.add_argument("snapshot", type=Path)
+        command.add_argument("--scale", required=True, type=int, choices=range(10))
+        if name == "reconcile":
+            command.add_argument("migrated", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.command == "inspect":
+            columns = inspect_backup(args.snapshot, scale=args.scale)
+            rejected = {
+                name: sum(summary["rejected"].values())
+                for name, summary in columns.items()
+            }
+            outcome = {
+                "accepted_fields": sum(row["accepted"] for row in columns.values()),
+                "rejected_fields_by_column": {
+                    name: count for name, count in rejected.items() if count
+                },
+            }
+            failed = any(rejected.values())
+        else:
+            differences = reconcile_migration_rows(
+                args.snapshot, args.migrated, scale=args.scale
+            )
+            outcome = {
+                "differing_records_by_table": {
+                    table: len(records) for table, records in differences.items()
+                }
+            }
+            failed = bool(differences)
+    except (OSError, sqlite3.Error, InvalidOperation, ValueError):
+        print(json.dumps({"status": "could_not_verify"}))
+        return 2
+    print(
+        json.dumps(
+            {"status": "differences" if failed else "ok", **outcome}, sort_keys=True
+        )
+    )
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

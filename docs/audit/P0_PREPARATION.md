@@ -69,3 +69,12 @@ Migration and restore build and verify a standalone database in a temporary dire
 The migration streams the original and migrated rows in ID order from two connections. It pins the source read transaction before creating the copy, so reconciliation uses exactly that snapshot even if a concurrent WAL writer commits afterward. Use a disposable snapshot as the source. A long-lived source read can retain WAL frames or delay writers on rollback-journal databases. Account/month totals still allocate per group.
 
 In a local Windows rehearsal with 25,000 synthetic expenses, Python allocations tracked by tracemalloc peaked at 6.73 MiB before streaming and 0.12 MiB afterward. Single-run migration time was 3.61 s and 3.34 s respectively. Native SQLite memory and production load were outside this measurement.
+
+### Read-only command-line checks
+
+Run these commands from the repository with disposable, stable snapshots:
+
+    python -m minor_unit_rehearsal inspect "fixture.sqlite" --scale 2
+    python -m minor_unit_rehearsal reconcile "fixture.sqlite" "migrated.sqlite" --scale 2
+
+The JSON contains counts only. The CLI exit codes are 0 for a clean check, 1 for rejected fields or differing records, and 2 when verification cannot complete. Error reports omit file paths and raw exception text. The command does not create, migrate or restore a file.

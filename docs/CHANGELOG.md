@@ -21,3 +21,4 @@
 - Made minor-unit conversion independent of the caller's Decimal context and verified full SQLite bounds and a one-cent residual after a large offsetting refund.
 - Publish migration and restore snapshots only after verification, preserving pre-existing destinations and keeping partial results away from the destination path on process interruption.
 - Stream migration reconciliation against the same pinned SQLite snapshot used to create the target, reducing Python memory while preserving per-row checks.
+- Added read-only migration inspection and reconciliation commands with counts-only JSON and explicit exit codes for automation.

@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import subprocess
@@ -465,3 +466,80 @@ rehearsal.migrate_backup(sys.argv[1], sys.argv[2], scale=2)
                 ).fetchone(),
                 (10,),
             )
+
+    def test_command_reports_counts_without_amounts_paths_or_record_ids(self):
+        def run(*arguments):
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "minor_unit_rehearsal",
+                    *map(str, arguments),
+                    "--scale",
+                    "2",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+            self.assertEqual(result.stderr, "")
+            return result.returncode, json.loads(result.stdout)
+
+        migrate_backup(self.source, self.target, scale=2)
+        self.assertEqual(
+            run("inspect", self.source),
+            (
+                0,
+                {
+                    "status": "ok",
+                    "accepted_fields": 9,
+                    "rejected_fields_by_column": {},
+                },
+            ),
+        )
+        self.assertEqual(
+            run("reconcile", self.source, self.target),
+            (
+                0,
+                {
+                    "status": "ok",
+                    "differing_records_by_table": {},
+                },
+            ),
+        )
+        with closing(sqlite3.connect(self.target)) as db, db:
+            db.execute("UPDATE expenses SET amount_minor=74123 WHERE id=2")
+        self.assertEqual(
+            run("reconcile", self.source, self.target),
+            (
+                1,
+                {
+                    "status": "differences",
+                    "differing_records_by_table": {"expenses": 1},
+                },
+            ),
+        )
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("UPDATE expenses SET amount=0.001 WHERE id=2")
+        self.assertEqual(
+            run("inspect", self.source),
+            (
+                1,
+                {
+                    "status": "differences",
+                    "accepted_fields": 8,
+                    "rejected_fields_by_column": {"expenses.amount": 1},
+                },
+            ),
+        )
+        self.assertEqual(
+            run("inspect", self.source.with_name("missing.sqlite")),
+            (
+                2,
+                {
+                    "status": "could_not_verify",
+                },
+            ),
+        )
