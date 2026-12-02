@@ -71,6 +71,7 @@
             <line class="trend-zero" x1="79" x2="597" y1="{{ zero }}" y2="{{ zero }}"/>
             <polygon fill="url(#recorded-fill)" points="79,{{ zero }} {% for period, value, x, y in recorded %}{{ x }},{{ y }} {% endfor %}{{ recorded[-1][2] }},{{ zero }}"/>
             <polyline class="trend-recorded" points="{% for period, value, x, y in recorded %}{{ x }},{{ y }} {% endfor %}"/>
+            <line class="trend-baseline" x1="{{ recorded[-1][2] }}" x2="597" y1="{{ recorded[-1][3] }}" y2="{{ recorded[-1][3] }}"/>
             <line class="trend-projection" x1="{{ recorded[-1][2] }}" y1="{{ recorded[-1][3] }}" x2="{{ estimate[2] }}" y2="{{ estimate[3] }}"/>
             {% for period, value, x, y in recorded + [estimate] %}
             <circle class="trend-point{{ ' trend-estimate' if loop.last else '' }}" cx="{{ x }}" cy="{{ y }}" r="{{ 6 if loop.last else 4 }}" tabindex="0" role="button"
@@ -82,7 +83,17 @@
             {% endif %}
             {% endfor %}
         </svg>
-        <figcaption><span>Recorded expenses</span><span>Estimated {{ forecast.target }}</span></figcaption>
+        <figcaption>
+            <span class="trend-key trend-key-recorded">Recorded expenses</span>
+            <span class="trend-key trend-key-estimate">Model estimate</span>
+            <span class="trend-key trend-key-baseline">Baseline · last closed month</span>
+        </figcaption>
+        {% set difference = forecast.amount - forecast.history[-1][1] %}
+        <dl class="trend-comparison">
+            <div><dt>Model estimate</dt><dd>{{ money(forecast.amount) }}</dd></div>
+            <div><dt>Baseline estimate</dt><dd>{{ money(forecast.history[-1][1]) }}</dd></div>
+            <div><dt>Model minus baseline</dt><dd>{{ money(difference) }}</dd></div>
+        </dl>
         <output class="trend-selection" aria-live="polite">Estimate · {{ forecast.target }} · {{ money(forecast.amount) }}</output>
     </figure>
     <script src="{{ url_for('static', filename='forecast-chart.js') }}"></script>
