@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "finance_macros.html" import stored_amount %}
+{% from "finance_macros.html" import empty_state, stored_amount %}
 {% block title %}Recurring expenses{% endblock %}
 {% block content %}
 <header class="overview-header"><div><h1>Recurring expenses</h1><p>Track expected payments and manually update their due dates.</p></div>
@@ -14,7 +14,7 @@
             {% endfor %}</tbody>
         </table>
     </div>
-    {% else %}<p class="muted">Add a reminder to see your upcoming recurring expenses.</p>{% endif %}
+    {% else %}{{ empty_state('No recurring reminders yet.', 'Add a reminder to see your upcoming recurring expenses.', 'recurring_form', 'Add reminder') }}{% endif %}
     <p class="muted section-note">Reminders stay separate from recorded expenses and cash flow.</p>
 </section>
 {% endblock %}

@@ -53,41 +53,34 @@
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
-        <a class="navbar-brand" href="/">Personal Finance</a>
-        <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ml-auto">
-                {% if g.user %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                            {% if g.user.profile_image %}
-                            <img src="{{ url_for('profile_image') }}" class="profile-pic" alt="">
-                            {% endif %}
-                            {{ g.user.username }}
-                        </a>
-                        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown">
-                            <a class="dropdown-item" href="/profile">Profile</a>
-                            <a class="dropdown-item" href="{{ url_for('home') }}">Home</a>
-                            <div class="dropdown-divider"></div>
-                            <form method="POST" action="{{ url_for('logout') }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button class="dropdown-item" type="submit">Logout</button>
-                            </form>
-                        </div>
-                    </li>
-                {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="/login">Login</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/register">Register</a>
-                    </li>
+    <nav class="navbar app-navbar" aria-label="Main navigation">
+        <a class="navbar-brand" href="{{ url_for('home') }}">Personal Finance</a>
+        {% if g.user %}
+        <details class="account-menu">
+            <summary>
+                {% if g.user.profile_image %}
+                <img src="{{ url_for('profile_image') }}" class="profile-pic" alt="">
                 {% endif %}
-            </ul>
+                {{ g.user.username }}
+            </summary>
+            <div class="account-menu-links">
+                <a href="{{ url_for('home') }}">Overview</a>
+                <a href="{{ url_for('view_expenses') }}">Expenses</a>
+                <a href="{{ url_for('view_income') }}">Income</a>
+                <a href="{{ url_for('predict_expenses') }}">Forecast</a>
+                <a href="{{ url_for('profile') }}">Profile</a>
+                <form method="post" action="{{ url_for('logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Logout</button>
+                </form>
+            </div>
+        </details>
+        {% else %}
+        <div class="guest-navigation">
+            <a href="{{ url_for('login') }}">Login</a>
+            <a href="{{ url_for('register') }}">Register</a>
         </div>
+        {% endif %}
     </nav>
 
     <main class="app-main{% block main_class %}{% endblock %}" id="main-content" tabindex="-1">

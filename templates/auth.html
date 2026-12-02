@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ heading }}{% endblock %}
-{% block main_class %} account-main{% endblock %}
+{% block main_class %} account-main auth-main{% endblock %}
 {% block content %}
-<section class="surface account-panel" aria-labelledby="auth-title">
+<div class="auth-layout">
+<section class="surface account-panel auth-panel" aria-labelledby="auth-title">
     <header class="account-heading">
         <h1 id="auth-title">{{ heading }}</h1>
         <p>{{ introduction }}</p>
@@ -11,7 +12,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="account-field">
             <label for="username">Username</label>
-            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <input id="username" name="username" type="text" value="{{ request.form.get('username', '') }}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </div>
         <div class="account-field">
             <label for="password">Password</label>
@@ -21,4 +22,19 @@
     </form>
     <p class="auth-alternate">{{ alternate_prompt }} <a href="{{ url_for(alternate_endpoint) }}">{{ alternate_label }}</a></p>
 </section>
+<aside class="auth-showcase" aria-label="Personal Finance">
+    <div>
+        <p class="auth-brand">Personal Finance</p>
+        <h2>See where your money goes.</h2>
+        <p>Track spending, review cash flow and follow your savings goals in one place.</p>
+    </div>
+    <div class="auth-illustration" aria-hidden="true">
+        <div class="auth-illustration-card">
+            <div class="auth-illustration-header"><span></span><i></i></div>
+            <div class="auth-bars"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="auth-illustration-tile"><i></i><span></span><span></span></div>
+    </div>
+</aside>
+</div>
 {% endblock %}

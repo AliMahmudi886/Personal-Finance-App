@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "finance_macros.html" import money %}
 {% block title %}Expense forecast{% endblock %}
+{% block main_class %} forecast-main{% endblock %}
 {% block content %}
 <header class="overview-header">
     <div><h1>Expense forecast</h1><p>Estimate net expenses for the next calendar month from completed months of your ledger.</p></div>
@@ -8,9 +9,10 @@
 </header>
 {% if scenario_error %}<p class="surface notice" role="alert">{{ scenario_error }}</p>{% endif %}
 {% if forecast is none %}
-<section class="surface overview-panel">
+<section class="surface overview-panel forecast-readiness">
     <h2>More history needed</h2>
     <p>{{ closed_count }} of {{ minimum }} consecutive completed months with recorded expenses are available.</p>
+    <progress max="{{ minimum }}" value="{{ closed_count }}" aria-label="Completed months available for forecasting"></progress>
     <p class="muted">The current month and future-dated entries are excluded. A month without records breaks the sequence because its spending is unknown.</p>
 </section>
 {% else %}

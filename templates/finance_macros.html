@@ -37,3 +37,12 @@
     {% if value is not none %}{{ money(value) }}{% else %}Unavailable due to an invalid stored amount.{% endif %}
 </p>
 {% endmacro %}
+
+
+{% macro empty_state(title, message, endpoint=none, action=none) %}
+<div class="empty-state">
+    <h3>{{ title }}</h3>
+    {% if message %}<p>{{ message }}</p>{% endif %}
+    {% if endpoint %}<a class="ds-button primary" href="{{ url_for(endpoint) }}">{{ action }}</a>{% endif %}
+</div>
+{% endmacro %}

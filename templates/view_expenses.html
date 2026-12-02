@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "finance_macros.html" import ledger_date_filter, ledger_subtotal, stored_amount %}
+{% from "finance_macros.html" import empty_state, ledger_date_filter, ledger_subtotal, stored_amount %}
 {% block title %}Expenses{% endblock %}
 {% block content %}
 <header class="overview-header"><div><h1>Expenses</h1><p>{{ total }} {{ 'record' if total == 1 else 'records' }}</p></div><a class="ds-button primary" href="{{ url_for('add_expense') }}">Add expense</a></header>
@@ -38,7 +38,11 @@
     </nav>
     {% endif %}
     {% else %}
-    <p class="muted">{{ 'No expenses match your filters.' if start or category is not none else ('No expenses match your search.' if q else 'No expenses recorded yet.') }}</p>
+    {% if start or category is not none or q %}
+        {{ empty_state('No expenses match your filters.' if start or category is not none else 'No expenses match your search.', 'Try changing or clearing the active filters.') }}
+    {% else %}
+        {{ empty_state('No expenses recorded yet.', 'Record a purchase or refund to start tracking spending.', 'add_expense', 'Add expense') }}
+    {% endif %}
     {% endif %}
 </section>
 {% endblock %}

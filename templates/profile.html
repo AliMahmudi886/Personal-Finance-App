@@ -6,6 +6,8 @@
     <header class="account-heading profile-heading">
         {% if user.profile_image %}
         <img class="account-avatar" src="{{ url_for('profile_image') }}" width="64" height="64" alt="Current profile photo">
+        {% else %}
+        <span class="account-avatar avatar-initial" aria-hidden="true">{{ user.username[:1]|upper }}</span>
         {% endif %}
         <div>
             <h1 id="profile-title">Profile</h1>

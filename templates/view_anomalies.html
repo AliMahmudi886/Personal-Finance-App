@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "finance_macros.html" import stored_amount %}
+{% from "finance_macros.html" import empty_state, stored_amount %}
 {% block title %}Expense anomalies{% endblock %}
 {% block content %}
 <header class="overview-header">
@@ -8,7 +8,7 @@
 </header>
 <section class="surface overview-panel">
     {% if error %}<p class="muted" role="status">{{ error }}</p>
-    {% elif anomalies.empty %}<p class="muted">No anomalies were identified in the available expense history.</p>
+    {% elif anomalies.empty %}{{ empty_state('No anomalies were identified in the available expense history.', none, 'view_expenses', 'View expenses') }}
     {% else %}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Flagged expense months">
         <table class="ledger-table"><thead><tr><th scope="col">Month</th><th scope="col">Recorded expenses</th></tr></thead>
