@@ -311,15 +311,17 @@ def view_expenses():
     if "user_id" not in session:
         return redirect(url_for("login"))
     query = request.args.get("q", "").strip()[:100]
+    category = request.args.get("category")
     start, end = requested_date_range()
     page = max(request.args.get("page", 1, type=int), 1)
     expenses, page, pages, total = get_expense_page(
-        g.user["id"], query, page, start=start, end=end
+        g.user["id"], query, page, start=start, end=end, category=category
     )
     return render_template(
         "view_expenses.html",
         expenses=expenses,
         q=query,
+        category=category,
         page=page,
         pages=pages,
         total=total,

@@ -13,6 +13,7 @@ def financial_overview(user_id, start, end):
     totals = [Decimal(0), Decimal(0)]
     months = defaultdict(lambda: [Decimal(0), Decimal(0)])
     recent = []
+    categories = defaultdict(Decimal)
     with closing(create_connection()) as db:
         money = LedgerAmounts(db)
         rows = db.execute(
@@ -33,6 +34,8 @@ def financial_overview(user_id, start, end):
                 raise ValueError("Unusable ledger amount")
             totals[kind] += amount
             months[month][kind] += amount
+            if kind:
+                categories[label] += amount
             if len(recent) < 7:
                 recent.append((entered_date, label, kind, amount))
 
@@ -55,4 +58,8 @@ def financial_overview(user_id, start, end):
         "cash_flow": totals[0] - totals[1],
         "trend": trend,
         "recent": recent,
+        "categories": sorted(
+            categories.items(), key=lambda item: (-abs(item[1]), item[0])
+        )[:10],
+        "category_count": len(categories),
     }

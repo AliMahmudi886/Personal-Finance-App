@@ -439,9 +439,12 @@ def get_latest_expense(user_id):
         )
 
 
-def get_expense_page(user_id, query, page, *, start=None, end=None):
+def get_expense_page(user_id, query, page, *, start=None, end=None, category=None):
     size = 40
     where, values = _ledger_page_filter(user_id, start, end)
+    if category is not None:
+        where += " AND category = ? COLLATE BINARY"
+        values.append(category)
     if query:
         where += " AND (instr(lower(category), lower(?)) > 0 OR instr(lower(description), lower(?)) > 0)"
         values.extend((query, query))

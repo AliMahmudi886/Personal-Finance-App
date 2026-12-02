@@ -557,6 +557,39 @@ class FinanceTest(unittest.TestCase):
                 self.client.get(f"/view_{ledger}?start=2026-01-01").status_code, 400
             )
 
+    def test_category_drilldown_keeps_refunds_and_matches_category_exactly(self):
+        from html import unescape
+
+        from models import create_expense, get_user_by_username
+
+        self.sign_in(self.client, "category-owner")
+        other = self.app.test_client()
+        self.sign_in(other, "category-other")
+        uid = get_user_by_username("category-owner")[0]
+        outsider = get_user_by_username("category-other")[0]
+        for category, amount, day, description in (
+            ("Food & tea", "30.10", "2026-01-02", "Purchase fixture"),
+            ("Food & tea", "-5.35", "2026-01-06", "Refund fixture"),
+            ("Food & tea extra", "41", "2026-01-08", "Different category"),
+            ("Food & tea", "72", "2026-02-01", "Outside date"),
+        ):
+            create_expense(uid, category, amount, day, description)
+        create_expense(outsider, "Food & tea", "123", "2026-01-03", "Outside account")
+        report = self.client.get("/?period=custom&start=2026-01-01&end=2026-01-31")
+        self.assertIn(b"$24.75", report.data)
+        self.assertIn(b"$65.75", report.data)
+        link = re.search(
+            r'href="([^"]+category=[^"]+)">Food &amp; tea</a>',
+            report.get_data(as_text=True),
+        )
+        self.assertIsNotNone(link)
+        records = self.client.get(unescape(link[1]))
+        self.assertIn(b"2 records", records.data)
+        self.assertIn(b"Purchase fixture", records.data)
+        self.assertIn(b"Refund fixture", records.data)
+        self.assertNotIn(b"Outside", records.data)
+        self.assertNotIn(b"Different category", records.data)
+
     def test_monthly_drilldown_clips_first_and_last_month(self):
         from models import create_expense, create_income, get_user_by_username
 

@@ -6,15 +6,22 @@
 {% if start %}
 <div class="actions">
     <p>Showing {{ start }} through {{ end }}</p>
-    <a href="{{ url_for('view_expenses', q=q or none) }}">Clear date range</a>
+    <a href="{{ url_for('view_expenses', q=q or none, category=category) }}">Clear date range</a>
+</div>
+{% endif %}
+{% if category is not none %}
+<div class="actions">
+    <p>Category: {{ category or 'Uncategorized' }}</p>
+    <a href="{{ url_for('view_expenses', q=q or none, start=start, end=end) }}">Clear category</a>
 </div>
 {% endif %}
 <section class="surface overview-panel" aria-label="Expense records">
     <form class="expense-search" method="get">
         {% if start %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}
+        {% if category is not none %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
         <label for="expense-query">Search category or description</label>
         <div class="actions"><input id="expense-query" type="search" name="q" value="{{ q }}" maxlength="100"><button class="ds-button" type="submit">Search</button>
-        {% if q %}<a class="ds-button" href="{{ url_for('view_expenses', start=start, end=end) }}">Clear</a>{% endif %}</div>
+        {% if q %}<a class="ds-button" href="{{ url_for('view_expenses', start=start, end=end, category=category) }}">Clear</a>{% endif %}</div>
     </form>
     {% if expenses %}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Expense table">
@@ -29,13 +36,13 @@
     <nav class="pagination-bar" aria-label="Expense pages">
         <span>Page {{ page }} of {{ pages }}</span>
         <div class="actions">
-            {% if page > 1 %}<a class="ds-button" href="{{ url_for('view_expenses', q=q, page=page-1, start=start, end=end) }}" rel="prev">Previous</a>{% endif %}
-            {% if page < pages %}<a class="ds-button" href="{{ url_for('view_expenses', q=q, page=page+1, start=start, end=end) }}" rel="next">Next</a>{% endif %}
+            {% if page > 1 %}<a class="ds-button" href="{{ url_for('view_expenses', q=q, page=page-1, start=start, end=end, category=category) }}" rel="prev">Previous</a>{% endif %}
+            {% if page < pages %}<a class="ds-button" href="{{ url_for('view_expenses', q=q, page=page+1, start=start, end=end, category=category) }}" rel="next">Next</a>{% endif %}
         </div>
     </nav>
     {% endif %}
     {% else %}
-    <p class="muted">{{ 'No expenses match your filters.' if start else ('No expenses match your search.' if q else 'No expenses recorded yet.') }}</p>
+    <p class="muted">{{ 'No expenses match your filters.' if start or category is not none else ('No expenses match your search.' if q else 'No expenses recorded yet.') }}</p>
     {% endif %}
 </section>
 {% endblock %}
