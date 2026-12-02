@@ -298,3 +298,14 @@ On the same frozen point forecasts, add one eighth of the difference from the cu
 | Complete Journey | 447 / 573 (78.01%) | 455 / 573 (79.41%) | 362.23 to 373.04 | 507.77 to 506.80 |
 
 The eighth step improves both coverage distance from 80% and interval score on both reused benchmarks. Average widths increase by 3.85% and 2.98%, respectively. The candidate was motivated by the previous results on those cohorts, so this is exploratory evidence. The app retains the current interval rule.
+
+### Eighth-step external validation on Online Retail II
+
+Use `python forecast_coverage_benchmark.py PATH_TO_WORKBOOK --dataset online-retail-ii` with openpyxl and the pinned UCI workbook documented above. The existing reader forms monthly net purchases, excludes each customer's first observed month and the dataset's partial final month, and splits histories at gaps. The eighth-step weight was fixed from the Berka and Complete Journey work before this interval evaluation. Online Retail II was previously used for point-forecast experiments.
+
+| Method | Inside / tested | Coverage | Below | Above | Mean width (GBP) | Mean interval score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 73 / 93 | 78.49% | 8 | 12 | 7,129.15 | 9,984.52 |
+| Eighth step | 74 / 93 | 79.57% | 8 | 11 | 7,323.75 | 9,963.03 |
+
+The candidate covered one additional month, increased mean width by 2.73%, and reduced mean interval score by 0.22%. The 93 eligible months come from 37 repeat customers. Observations from the same customer can be related, and purchases at one retailer do not measure total household spending. The result is directionally consistent with the earlier benchmarks. The application still uses the current rule.

@@ -14,6 +14,7 @@ from real_forecast_benchmark import (
     contiguous_runs,
     read_complete_journey,
     read_monthly_debits,
+    read_online_retail,
 )
 
 
@@ -84,11 +85,17 @@ if __name__ == "__main__":
     )
     parser.add_argument("transactions", type=Path)
     parser.add_argument(
-        "--dataset", choices=("berka", "complete-journey"), default="berka"
+        "--dataset",
+        choices=("berka", "complete-journey", "online-retail-ii"),
+        default="berka",
     )
     args = parser.parse_args()
     berka = args.dataset == "berka"
-    reader = read_monthly_debits if berka else read_complete_journey
+    reader = {
+        "berka": read_monthly_debits,
+        "complete-journey": read_complete_journey,
+        "online-retail-ii": read_online_retail,
+    }[args.dataset]
     monthly, _ = reader(args.transactions)
     accounts, tested, results = evaluate(monthly, berka_test_only=berka)
     if not tested:
