@@ -886,6 +886,42 @@ class FinanceTest(unittest.TestCase):
         self.assertEqual(second.get(endpoint).status_code, 200)
         self.assertEqual(second.get(endpoint).status_code, 200)
 
+    def test_autoencoder_cache_reuses_history_and_retrains_after_changes(self):
+        import numpy as np
+        import pandas as pd
+
+        from ml_model import _autoencoder_flags, detect_anomalies_autoencoder
+
+        class FixtureScaler:
+            def transform(self, frame):
+                return frame.to_numpy()
+
+        class FixtureModel:
+            def predict(self, values, *, verbose):
+                return np.zeros_like(values)
+
+        _autoencoder_flags.cache_clear()
+        self.addCleanup(_autoencoder_flags.cache_clear)
+        data = pd.DataFrame(
+            {"amount": [1.0, 3.0]},
+            index=pd.date_range("2026-01-31", periods=2, freq="ME"),
+        )
+        with (
+            patch("ml_model.monthly_expenses", side_effect=lambda _: data.copy()),
+            patch(
+                "ml_model._train_autoencoder",
+                return_value=(FixtureModel(), FixtureScaler()),
+            ) as train,
+        ):
+            self.assertEqual(detect_anomalies_autoencoder(1)["amount"].tolist(), [3.0])
+            self.assertEqual(detect_anomalies_autoencoder(1)["amount"].tolist(), [3.0])
+            self.assertEqual(train.call_count, 1)
+            detect_anomalies_autoencoder(2)
+            self.assertEqual(train.call_count, 2)
+            data.iloc[0, 0] = 4.0
+            self.assertEqual(detect_anomalies_autoencoder(1)["amount"].tolist(), [4.0])
+            self.assertEqual(train.call_count, 3)
+
     @unittest.skipUnless(
         os.environ.get("FINANCE_TEST_ML") == "1", "requires TensorFlow runtime"
     )

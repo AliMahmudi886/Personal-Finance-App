@@ -1,5 +1,8 @@
+import os
 from contextlib import closing
 from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -94,18 +97,25 @@ def _train_autoencoder(data):
 
 def detect_anomalies_autoencoder(user_id):
     data = monthly_expenses(user_id)
-
     if data.shape[0] < 2:
         return None
 
+    ledger = Path(os.environ.get("FINANCE_DB_PATH", "personal_finance.db")).resolve()
+    history = tuple(zip(data.index, data["amount"], strict=True))
+    data["anomaly"] = _autoencoder_flags(ledger, user_id, history)
+    return data[data["anomaly"]]
+
+
+@lru_cache(maxsize=16)
+def _autoencoder_flags(ledger, user_id, history):
+    # The ledger and owner scope the cache key. Discard the model after producing flags.
+    months, amounts = zip(*history, strict=True)
+    data = pd.DataFrame({"amount": amounts}, index=months)
     model, scaler = _train_autoencoder(data)
     scaled_data = scaler.transform(data)
     predictions = model.predict(scaled_data, verbose=0)
     mse = np.mean(np.power(scaled_data - predictions, 2), axis=1)
-    anomaly_threshold = np.percentile(mse, 95)
-    data["anomaly"] = mse > anomaly_threshold
-
-    return data[data["anomaly"]]
+    return tuple(mse > np.percentile(mse, 95))
 
 
 def cluster_expenses(user_id, method="kmeans", n_clusters=3):
