@@ -1,7 +1,10 @@
 import os
+from collections import defaultdict
 from contextlib import closing
-from decimal import Decimal
+from datetime import date
+from decimal import Context, Decimal, InvalidOperation, localcontext
 from functools import lru_cache
+from math import isfinite
 from pathlib import Path
 
 import numpy as np
@@ -41,23 +44,27 @@ class InvalidExpenseHistory(ValueError):
 
 
 def monthly_expenses(user_id):
-    data = fetch_expense_data(user_id)[["date", "amount"]]
-    data["date"] = pd.to_datetime(data["date"], format="%Y-%m-%d", errors="coerce")
-    integer_ledger = not data.empty and isinstance(data["amount"].iloc[0], Decimal)
-    if not integer_ledger:
-        data["amount"] = pd.to_numeric(data["amount"], errors="coerce")
-    valid = data["date"].notna() & np.isfinite(data["amount"].astype(float))
-    if not valid.all():
-        raise InvalidExpenseHistory
-    data = data.set_index("date")
-    if data.empty:
-        return data
-    monthly = data.resample("ME").sum()
-    if integer_ledger:
-        monthly["amount"] = monthly["amount"].astype(float)
-    if not np.isfinite(monthly["amount"]).all():
-        raise InvalidExpenseHistory
-    return monthly
+    totals = defaultdict(Decimal)
+    try:
+        # Keep enough digits for sums across the legacy binary64 exponent range.
+        with localcontext(Context(prec=660)), closing(create_connection()) as db:
+            for entered_date, value in expense_history(db, user_id):
+                day = date.fromisoformat(entered_date)
+                if day.isoformat() != entered_date:
+                    raise ValueError("Invalid recorded date")
+                amount = value if isinstance(value, Decimal) else Decimal(str(value))
+                if not amount.is_finite() or not isfinite(float(amount)):
+                    raise ValueError("Invalid recorded amount")
+                totals[day.replace(day=1)] += amount
+        if not totals:
+            return pd.DataFrame({"amount": []}, index=pd.DatetimeIndex([], name="date"))
+        months = pd.date_range(min(totals), max(totals), freq="MS", name="date")
+        values = [float(totals.get(month.date(), 0)) for month in months]
+        if not all(map(isfinite, values)):
+            raise ValueError("Monthly amount exceeds analytics range")
+        return pd.DataFrame({"amount": values}, index=months + pd.offsets.MonthEnd())
+    except (InvalidOperation, TypeError, ValueError, OverflowError) as error:
+        raise InvalidExpenseHistory from error
 
 
 def detect_anomalies(user_id):

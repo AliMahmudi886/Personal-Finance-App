@@ -847,6 +847,26 @@ class FinanceTest(unittest.TestCase):
             prediction.data,
         )
 
+    def test_monthly_anomalies_preserve_gaps_and_large_offsetting_amounts(self):
+        from ml_model import monthly_expenses
+        from models import create_expense, get_user_by_username
+
+        self.sign_in(self.client, "monthly-stream")
+        uid = get_user_by_username("monthly-stream")[0]
+        for amount in ("1e300", "0.01", "-1e300"):
+            create_expense(uid, "Fixture", amount, "2024-01-15", "Ignored description")
+        create_expense(uid, "Fixture", "-0.25", "2024-03-01", "")
+        result = monthly_expenses(uid)
+        self.assertEqual(
+            result.index.strftime("%Y-%m-%d").tolist(),
+            [
+                "2024-01-31",
+                "2024-02-29",
+                "2024-03-31",
+            ],
+        )
+        self.assertEqual(result["amount"].tolist(), [0.01, 0.0, -0.25])
+
     def test_autoencoder_rejects_overlapping_requests_and_recovers(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Event
