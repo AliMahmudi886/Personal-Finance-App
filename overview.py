@@ -1,3 +1,4 @@
+from calendar import monthrange
 from collections import defaultdict
 from contextlib import closing
 from datetime import date
@@ -8,6 +9,7 @@ from models import LedgerAmounts, create_connection
 
 def financial_overview(user_id, start, end):
     """Summarize the selected ledger window without changing stored amounts."""
+    range_start, range_end = date.fromisoformat(start), date.fromisoformat(end)
     totals = [Decimal(0), Decimal(0)]
     months = defaultdict(lambda: [Decimal(0), Decimal(0)])
     recent = []
@@ -25,7 +27,7 @@ def financial_overview(user_id, start, end):
             (user_id, start, end, user_id, start, end),
         )
         for entered_date, raw_amount, label, kind, _ in money.rows(rows, 1):
-            month = date.fromisoformat(entered_date).isoformat()[:7]
+            month = date.fromisoformat(entered_date).replace(day=1)
             amount = Decimal(str(raw_amount))
             if not amount.is_finite():
                 raise ValueError("Unusable ledger amount")
@@ -37,7 +39,9 @@ def financial_overview(user_id, start, end):
     scale = max((abs(amount) for pair in months.values() for amount in pair), default=0)
     trend = [
         (
-            month,
+            month.isoformat()[:7],
+            max(range_start, month),
+            min(range_end, month.replace(day=monthrange(month.year, month.month)[1])),
             [
                 (amount, float(abs(amount) / scale * 100) if scale else 0)
                 for amount in amounts

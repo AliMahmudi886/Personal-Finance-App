@@ -43,15 +43,16 @@
     {% if report.trend %}
     <div class="legend"><span>Income</span><span>Expenses</span></div>
     <ul class="trend-list">
-        {% for month, amounts in report.trend %}
+        {% for month, month_start, month_end, amounts in report.trend %}
         <li class="trend-row">
             <time datetime="{{ month }}">{{ month }}</time>
             <div class="trend-values">
                 {% for amount, width in amounts %}
-                <div class="trend-line {{ 'outflow' if loop.index0 else 'inflow' }}">
-                    <div class="track" aria-hidden="true"><span style="width:{{ width }}%"></span></div>
-                    <span><span class="sr-only">{{ 'Expenses' if loop.index0 else 'Income' }} </span>{{ money(amount) }}</span>
-                </div>
+                {% set endpoint = 'view_expenses' if loop.index0 else 'view_income' %}
+                <a class="trend-line {{ 'outflow' if loop.index0 else 'inflow' }}" href="{{ url_for(endpoint, start=month_start, end=month_end) }}">
+                    <span class="track" aria-hidden="true"><span style="width:{{ width }}%"></span></span>
+                    <span><span class="sr-only">{{ 'Expenses' if loop.index0 else 'Income' }} for {{ month }} </span>{{ money(amount) }}</span>
+                </a>
                 {% endfor %}
             </div>
         </li>

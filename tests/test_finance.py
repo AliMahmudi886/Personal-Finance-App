@@ -528,6 +528,35 @@ class FinanceTest(unittest.TestCase):
                 self.client.get(f"/view_{ledger}?start=2026-01-01").status_code, 400
             )
 
+    def test_monthly_drilldown_clips_first_and_last_month(self):
+        from models import create_expense, create_income, get_user_by_username
+
+        self.sign_in(self.client, "monthly-links")
+        uid = get_user_by_username("monthly-links")[0]
+        create_expense(uid, "Before start", "99", "2024-02-14", "")
+        create_expense(uid, "Leap day purchase", "2.50", "2024-02-29", "")
+        create_expense(uid, "March purchase", "7.00", "2024-03-10", "")
+        create_income(uid, "March pay", "15.00", "2024-03-10")
+        create_income(uid, "After end", "99", "2024-03-11")
+        report = self.client.get("/?period=custom&start=2024-02-15&end=2024-03-10")
+        self.assertEqual(report.status_code, 200)
+        for ledger in ("expenses", "income"):
+            for start, end in (
+                ("2024-02-15", "2024-02-29"),
+                ("2024-03-01", "2024-03-10"),
+            ):
+                self.assertIn(
+                    f"/view_{ledger}?start={start}&amp;end={end}".encode(), report.data
+                )
+        self.assertIn(b"Expenses for 2024-02", report.data)
+        feb = self.client.get("/view_expenses?start=2024-02-15&end=2024-02-29").data
+        self.assertIn(b"Leap day purchase", feb)
+        self.assertNotIn(b"Before start", feb)
+        self.assertNotIn(b"March purchase", feb)
+        march = self.client.get("/view_income?start=2024-03-01&end=2024-03-10").data
+        self.assertIn(b"March pay", march)
+        self.assertNotIn(b"After end", march)
+
     def test_expense_search_and_page_boundary(self):
         from models import create_expense, get_user_by_username
 

@@ -24,3 +24,4 @@
 - Added read-only migration inspection and reconciliation commands with counts-only JSON and explicit exit codes for automation.
 - Paginated income history at 40 entries per page with stable date and ID ordering. A local Flask probe with 5,000 synthetic income entries returned 8,995 bytes on the first page and a 1.88 ms median across eight warm requests. SQLite used the user/date/ID index. The earlier unpaginated audit measured 538,356 bytes on a separate fixture with the same number of income entries.
 - Linked the overview income and expense summaries to their exact date windows. Expense search and both pagers preserve the date range.
+- Linked monthly cash-flow bars to income and expense entries, clipping each month to the selected report dates.
