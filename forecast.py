@@ -9,6 +9,7 @@ from statistics import mean, median
 from models import create_connection, expense_history
 
 MIN_HISTORY = 14
+MIN_BACKTEST_HISTORY = 10
 HORIZON = 2
 MAX_TEST_MONTHS = 12
 MIN_SELECTION_MONTHS = 3
@@ -307,7 +308,9 @@ def build_forecast(history, today):
     backtest = []
     # The selection policy is replayed at each cutoff, so the held-out target
     # and its immediately preceding month cannot influence its estimate.
-    for cutoff in range(max(10, last - MAX_TEST_MONTHS + 1), last + 1):
+    for cutoff in range(
+        max(MIN_BACKTEST_HISTORY, last - MAX_TEST_MONTHS + 1), last + 1
+    ):
         _, estimate = select_method(values[:cutoff])
         month, actual = history[cutoff + HORIZON - 1]
         backtest.append((month, actual, estimate, values[cutoff - 1]))

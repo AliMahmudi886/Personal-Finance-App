@@ -228,3 +228,16 @@ The exploratory selector and event criteria were held fixed. The same Complete J
 The leave-one-household-out range recomputes the paired MAE difference after omitting one household at a time, keeping the remaining targets weighted equally. It is a sensitivity diagnostic and does not estimate a confidence interval. The original target improvement reverses after omitting one of the six households and does not reproduce under the three alternative boundaries.
 
 In contrast, the isolated-spike cohort improved against the incumbent in all four runs: 209.94 to 194.77, 187.66 to 181.02, 224.07 to 204.81, and 190.54 to 179.40, in the table order. Other sustained increases were unchanged in every run. Overall MAE improved slightly in each run, from 103.64 to 103.16, 99.09 to 98.80, 105.58 to 105.12, and 103.29 to 102.82. These aggregate results do not resolve the failure on the primary cohort. The application still uses the incumbent selector.
+
+## Historical range coverage on Berka test accounts
+
+Run `python forecast_coverage_benchmark.py PATH_TO_TRANS_ASC` with the pinned Berka transaction file documented above. This uses the existing deterministic test-account partition and contiguous monthly series of bank debits, skipping each account's first observed month. It evaluates every eligible target after the published model has enough history and at least eight settled backtest errors. At each origin, the radius uses the nearest-rank 80th percentile of up to 12 settled absolute errors. The immediately preceding, still-open month and the target outcome are unavailable when constructing the range.
+
+| Result | Account-months | Share |
+| --- | ---: | ---: |
+| Inside, including boundaries | 24,936 | 77.59% |
+| Below | 3,471 | 10.80% |
+| Above | 3,732 | 11.61% |
+| Total across 1,379 test accounts | 32,139 | 100% |
+
+Coverage is pooled across account-months, so accounts with longer histories contribute more observations. Repeated observations from one account can be related. Bank debits include withdrawals and transfers and are a proxy for expenses. This result measures historical coverage on this cohort. The production forecasting rule is unchanged.
