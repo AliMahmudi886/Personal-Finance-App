@@ -358,3 +358,20 @@ The candidate interpolates between the current and adjusted-rank radii. It start
 | Adaptive | 3,119 / 3,981 | 78.35% | 419 | 443 | 277.95 | 433.72 |
 
 The adaptive candidate covers 120 additional periods compared with the current method and 61 compared with the eighth step. Its average width is 8.85% and 4.57% higher, respectively. As an additional check, a fixed quarter step covered 3,122 periods (78.42%), with a slightly narrower mean width of 276.25 and a slightly worse interval score of 434.15. The panel was used in earlier experiments. The benchmark result is exploratory and the app keeps its current rule.
+
+### Fixed adaptive-rule replay on Berka and Complete Journey
+
+Re-run the same coverage CLI for both datasets with the ERIM adaptive settings fixed. Each method uses the same point forecasts and eligible observations within its dataset. These datasets had already been used for fixed-rule comparisons.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Berka | Current | 24,936 / 32,139 | 77.59% | 29,700.31 | 50,344.52 |
+| Berka | Eighth step | 25,382 / 32,139 | 78.98% | 30,842.99 | 50,297.67 |
+| Berka | Quarter step | 25,753 / 32,139 | 80.13% | 31,985.68 | 50,382.99 |
+| Berka | Adaptive | 25,703 / 32,139 | 79.97% | 32,144.14 | 50,505.06 |
+| Complete Journey | Current | 447 / 573 | 78.01% | 362.23 | 507.77 |
+| Complete Journey | Eighth step | 455 / 573 | 79.41% | 373.04 | 506.80 |
+| Complete Journey | Quarter step | 460 / 573 | 80.28% | 383.85 | 507.03 |
+| Complete Journey | Adaptive | 460 / 573 | 80.28% | 383.85 | 507.03 |
+
+Adaptive coverage is closest to 80 percent in Berka, but its interval score is higher than all three comparators. In Complete Journey, its aggregate result matches the fixed quarter step and its interval score is slightly worse than the eighth step. The ERIM interval-score improvement over the eighth step did not replicate in either dataset.
