@@ -438,3 +438,18 @@ Keep the fixed eighth-step radius and shift only the interval center by one quar
 | Complete Journey | Shifted eighth step | 448 / 573 | 78.18% | 373.04 | 510.28 |
 
 The shift reduces coverage relative to the eighth step and worsens interval score relative to both comparisons in each panel. The app retains the current interval rule.
+
+### Spending-scaled intervals on household panels
+
+Normalize each settled absolute error by its issue-time scale. The scale is the larger of the absolute point estimate and half the median absolute spending over the preceding three closed months. Multiply the historical 80th-percentile relative error by the new scale. Use the current radius for a zero scale or fewer than eight available relative errors. All methods use identical point forecasts and targets.
+
+| Panel | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| ERIM | Current | 2,999 / 3,981 | 75.33% | 255.36 | 437.33 |
+| ERIM | Eighth step | 3,058 / 3,981 | 76.81% | 265.80 | 434.74 |
+| ERIM | Relative error | 3,047 / 3,981 | 76.54% | 278.88 | 420.23 |
+| Complete Journey | Current | 447 / 573 | 78.01% | 362.23 | 507.77 |
+| Complete Journey | Eighth step | 455 / 573 | 79.41% | 373.04 | 506.80 |
+| Complete Journey | Relative error | 442 / 573 | 77.14% | 443.54 | 597.66 |
+
+The relative-error method reduces interval score in ERIM and worsens all three metrics in Complete Journey compared with the eighth step. Both panels were used in previous experiments. The candidate is benchmark-only.

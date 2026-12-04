@@ -56,6 +56,7 @@ def evaluate(monthly, *, berka_test_only=True):
             "Current",
             "Eighth step",
             "Shifted eighth step",
+            "Relative error",
             "Adaptive",
             "Capped adaptive",
             "Quarter step",
@@ -69,6 +70,7 @@ def evaluate(monthly, *, berka_test_only=True):
         account_tested = 0
         for run in contiguous_runs(months):
             errors = {}
+            relative_errors = {}
             adaptive_misses = {}
             capped_misses = {}
             capped_ticks = 5
@@ -78,15 +80,14 @@ def evaluate(monthly, *, berka_test_only=True):
             for target in range(MIN_BACKTEST_HISTORY + HORIZON - 1, len(run)):
                 cutoff = target - HORIZON + 1
                 _, estimate = select_method(run[:cutoff])
-                settled = [
-                    errors[index]
-                    for index in range(
-                        max(
-                            MIN_BACKTEST_HISTORY + HORIZON - 1, cutoff - MAX_TEST_MONTHS
-                        ),
-                        cutoff,
-                    )
-                ]
+                scale = max(
+                    abs(estimate), median(map(abs, run[cutoff - 3 : cutoff])) / 2
+                )
+                settled_indices = range(
+                    max(MIN_BACKTEST_HISTORY + HORIZON - 1, cutoff - MAX_TEST_MONTHS),
+                    cutoff,
+                )
+                settled = [errors[index] for index in settled_indices]
                 eligible = [abs(error) for error in settled]
                 radius = (
                     historical_error_radius(eligible) if cutoff >= MIN_HISTORY else None
@@ -115,10 +116,23 @@ def evaluate(monthly, *, berka_test_only=True):
                     capped_misses[target] = abs(run[target] - estimate) > capped_radius
                     eighth_radius = radius + (adjusted_radius - radius) / 8
                     center_shift = median(settled) / 4
+                    relative_radius = historical_error_radius(
+                        [
+                            relative_errors[index]
+                            for index in settled_indices
+                            if index in relative_errors
+                        ]
+                    )
+                    scaled_radius = (
+                        radius
+                        if relative_radius is None or not scale
+                        else scale * relative_radius
+                    )
                     for name, width_radius in (
                         ("Current", radius),
                         ("Eighth step", eighth_radius),
                         ("Shifted eighth step", eighth_radius),
+                        ("Relative error", scaled_radius),
                         ("Adaptive", adaptive_radius),
                         ("Capped adaptive", capped_radius),
                         ("Quarter step", radius + (adjusted_radius - radius) / 4),
@@ -141,6 +155,8 @@ def evaluate(monthly, *, berka_test_only=True):
                             lower - actual, actual - upper, 0
                         )
                 errors[target] = run[target] - estimate
+                if scale:
+                    relative_errors[target] = abs(errors[target]) / scale
         accounts += account_tested > 0
     return accounts, tested, results
 
