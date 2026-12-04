@@ -423,3 +423,18 @@ The capped rule was replayed without retuning on the same eligible periods and p
 | Online Retail II | Capped adaptive | 74 / 93 | 79.57% | 7,310.96 | 9,965.38 |
 
 The capped variant improves all three metrics only on M5, where it covers five additional periods. It ties all three aggregate metrics on the Complete Journey household panel. It ties coverage but marginally worsens the score on Online Retail II. Across all six public benchmarks the capped rule does not consistently improve coverage relative to the eighth step, and the strongest simultaneous gain in this replay is on aggregate retail rather than household data. The application retains the current interval rule.
+
+### Same-width interval shift on household panels
+
+Keep the fixed eighth-step radius and shift only the interval center by one quarter of the median signed settled residual (actual minus estimate). This changes neither the point forecast nor the interval width. Both methods use identical targets and only residuals that had settled at issuance. The two household panels had been used in prior interval experiments.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width (USD) | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| ERIM | Current | 2,999 / 3,981 | 75.33% | 255.36 | 437.33 |
+| ERIM | Eighth step | 3,058 / 3,981 | 76.81% | 265.80 | 434.74 |
+| ERIM | Shifted eighth step | 3,056 / 3,981 | 76.76% | 265.80 | 438.47 |
+| Complete Journey | Current | 447 / 573 | 78.01% | 362.23 | 507.77 |
+| Complete Journey | Eighth step | 455 / 573 | 79.41% | 373.04 | 506.80 |
+| Complete Journey | Shifted eighth step | 448 / 573 | 78.18% | 373.04 | 510.28 |
+
+The shift reduces coverage relative to the eighth step and worsens interval score relative to both comparisons in each panel. The app retains the current interval rule.

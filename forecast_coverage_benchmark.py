@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from statistics import median
 
 from erim_coverage_data import read_erim_weekly_spending
 from forecast import (
@@ -54,6 +55,7 @@ def evaluate(monthly, *, berka_test_only=True):
         for name in (
             "Current",
             "Eighth step",
+            "Shifted eighth step",
             "Adaptive",
             "Capped adaptive",
             "Quarter step",
@@ -76,7 +78,7 @@ def evaluate(monthly, *, berka_test_only=True):
             for target in range(MIN_BACKTEST_HISTORY + HORIZON - 1, len(run)):
                 cutoff = target - HORIZON + 1
                 _, estimate = select_method(run[:cutoff])
-                eligible = [
+                settled = [
                     errors[index]
                     for index in range(
                         max(
@@ -85,6 +87,7 @@ def evaluate(monthly, *, berka_test_only=True):
                         cutoff,
                     )
                 ]
+                eligible = [abs(error) for error in settled]
                 radius = (
                     historical_error_radius(eligible) if cutoff >= MIN_HISTORY else None
                 )
@@ -110,16 +113,24 @@ def evaluate(monthly, *, berka_test_only=True):
                         radius + (adjusted_radius - radius) * capped_ticks / 40
                     )
                     capped_misses[target] = abs(run[target] - estimate) > capped_radius
+                    eighth_radius = radius + (adjusted_radius - radius) / 8
+                    center_shift = median(settled) / 4
                     for name, width_radius in (
                         ("Current", radius),
-                        ("Eighth step", radius + (adjusted_radius - radius) / 8),
+                        ("Eighth step", eighth_radius),
+                        ("Shifted eighth step", eighth_radius),
                         ("Adaptive", adaptive_radius),
                         ("Capped adaptive", capped_radius),
                         ("Quarter step", radius + (adjusted_radius - radius) / 4),
                         ("Midpoint", (radius + adjusted_radius) / 2),
                         ("Adjusted rank", adjusted_radius),
                     ):
-                        lower, upper = estimate - width_radius, estimate + width_radius
+                        center = (
+                            estimate + center_shift
+                            if name == "Shifted eighth step"
+                            else estimate
+                        )
+                        lower, upper = center - width_radius, center + width_radius
                         actual = run[target]
                         result = results[name]
                         result[0] += lower <= actual <= upper
@@ -129,7 +140,7 @@ def evaluate(monthly, *, berka_test_only=True):
                         result[4] += 2 * width_radius + 10 * max(
                             lower - actual, actual - upper, 0
                         )
-                errors[target] = abs(run[target] - estimate)
+                errors[target] = run[target] - estimate
         accounts += account_tested > 0
     return accounts, tested, results
 
