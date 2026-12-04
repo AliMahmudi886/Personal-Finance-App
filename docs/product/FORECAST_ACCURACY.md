@@ -393,3 +393,18 @@ The ERIM adaptive settings were held fixed. All methods use the same point forec
 | MoneyVis | Adaptive | 52 / 63 | 82.54% | 7,327.74 | 13,866.39 |
 
 Adaptive coverage moves closer to 80% in M5, with a higher score than the eighth step. In Online Retail II the adaptive score is slightly lower, but its coverage is farther from 80% than both comparators. In MoneyVis the adaptive method matches eighth-step coverage while widening the interval and worsening the score. M5 is aggregate retail, Online Retail II is a single retailer, and MoneyVis contains one account. The application retains the current rule.
+
+### Capped adaptive interval experiment
+
+The candidate uses its own settled hit/miss feedback with the same increments as the original adaptive rule. It starts at 1/8 and stays between zero and 1/4. The point forecasts and eligible observations are paired across methods. All three datasets were used previously.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| ERIM | Eighth step | 3,058 / 3,981 | 76.81% | 265.80 | 434.74 |
+| ERIM | Capped adaptive | 3,058 / 3,981 | 76.81% | 266.65 | 434.20 |
+| Berka | Eighth step | 25,382 / 32,139 | 78.98% | 30,842.99 | 50,297.67 |
+| Berka | Capped adaptive | 25,342 / 32,139 | 78.85% | 30,870.16 | 50,281.51 |
+| MoneyVis | Eighth step | 52 / 63 | 82.54% | 6,215.24 | 12,995.78 |
+| MoneyVis | Capped adaptive | 52 / 63 | 82.54% | 6,260.18 | 12,962.07 |
+
+Relative to the original adaptive rule, the capped variant narrows all three average intervals. Relative to the fixed eighth step, it widens them slightly and improves all three scores, but coverage is unchanged in ERIM and MoneyVis and farther from 80% in Berka. The production interval keeps the current rule.

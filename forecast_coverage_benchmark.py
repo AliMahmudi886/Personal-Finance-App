@@ -55,6 +55,7 @@ def evaluate(monthly, *, berka_test_only=True):
             "Current",
             "Eighth step",
             "Adaptive",
+            "Capped adaptive",
             "Quarter step",
             "Midpoint",
             "Adjusted rank",
@@ -67,6 +68,8 @@ def evaluate(monthly, *, berka_test_only=True):
         for run in contiguous_runs(months):
             errors = {}
             adaptive_misses = {}
+            capped_misses = {}
+            capped_ticks = 5
             # Start at a quarter step. Each settled miss adds 4/40 and
             # each hit subtracts 1/40, targeting a 20% miss rate.
             adaptive_ticks = 10
@@ -100,10 +103,18 @@ def evaluate(monthly, *, berka_test_only=True):
                     adaptive_misses[target] = (
                         abs(run[target] - estimate) > adaptive_radius
                     )
+                    if cutoff - 1 in capped_misses:
+                        change = 4 if capped_misses[cutoff - 1] else -1
+                        capped_ticks = min(10, max(0, capped_ticks + change))
+                    capped_radius = (
+                        radius + (adjusted_radius - radius) * capped_ticks / 40
+                    )
+                    capped_misses[target] = abs(run[target] - estimate) > capped_radius
                     for name, width_radius in (
                         ("Current", radius),
                         ("Eighth step", radius + (adjusted_radius - radius) / 8),
                         ("Adaptive", adaptive_radius),
+                        ("Capped adaptive", capped_radius),
                         ("Quarter step", radius + (adjusted_radius - radius) / 4),
                         ("Midpoint", (radius + adjusted_radius) / 2),
                         ("Adjusted rank", adjusted_radius),
