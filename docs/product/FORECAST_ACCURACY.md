@@ -375,3 +375,21 @@ Re-run the same coverage CLI for both datasets with the ERIM adaptive settings f
 | Complete Journey | Adaptive | 460 / 573 | 80.28% | 383.85 | 507.03 |
 
 Adaptive coverage is closest to 80 percent in Berka, but its interval score is higher than all three comparators. In Complete Journey, its aggregate result matches the fixed quarter step and its interval score is slightly worse than the eighth step. The ERIM interval-score improvement over the eighth step did not replicate in either dataset.
+
+### Adaptive replay on M5, Online Retail II, and MoneyVis
+
+The ERIM adaptive settings were held fixed. All methods use the same point forecasts and eligible periods within each dataset. These datasets were previously used for fixed-rule comparisons.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| M5 | Current | 2,289 / 3,010 | 76.05% | 12,904.34 | 20,282.68 |
+| M5 | Eighth step | 2,313 / 3,010 | 76.84% | 13,255.60 | 20,239.20 |
+| M5 | Adaptive | 2,348 / 3,010 | 78.01% | 13,643.69 | 20,280.16 |
+| Online Retail II | Current | 73 / 93 | 78.49% | 7,129.15 | 9,984.52 |
+| Online Retail II | Eighth step | 74 / 93 | 79.57% | 7,323.75 | 9,963.03 |
+| Online Retail II | Adaptive | 76 / 93 | 81.72% | 7,504.55 | 9,958.37 |
+| MoneyVis | Current | 51 / 63 | 80.95% | 5,651.66 | 12,754.40 |
+| MoneyVis | Eighth step | 52 / 63 | 82.54% | 6,215.24 | 12,995.78 |
+| MoneyVis | Adaptive | 52 / 63 | 82.54% | 7,327.74 | 13,866.39 |
+
+Adaptive coverage moves closer to 80% in M5, with a higher score than the eighth step. In Online Retail II the adaptive score is slightly lower, but its coverage is farther from 80% than both comparators. In MoneyVis the adaptive method matches eighth-step coverage while widening the interval and worsening the score. M5 is aggregate retail, Online Retail II is a single retailer, and MoneyVis contains one account. The application retains the current rule.
