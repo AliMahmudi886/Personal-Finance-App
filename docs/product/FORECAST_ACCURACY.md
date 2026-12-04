@@ -468,3 +468,18 @@ The blend uses seven eighths of the fixed eighth-step radius plus one eighth of 
 | Complete Journey | Blended radius | 460 / 573 | 80.28% | 381.85 | 502.06 |
 
 Compared with the fixed eighth step, the blend increases mean width by 0.62% in ERIM and 2.36% in Complete Journey. It reduces interval score by 1.79% and 0.94% respectively. The candidate is benchmark-only.
+
+### Fixed blend on banking datasets
+
+The household blend weights were held fixed. All methods use the same point forecasts and eligible periods within each dataset. Both datasets were previously used for interval comparisons.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Berka | Current | 24,936 / 32,139 | 77.59% | 29,700.31 | 50,344.52 |
+| Berka | Eighth step | 25,382 / 32,139 | 78.98% | 30,842.99 | 50,297.67 |
+| Berka | Blended radius | 25,567 / 32,139 | 79.55% | 31,639.81 | 49,360.09 |
+| MoneyVis | Current | 51 / 63 | 80.95% | 5,651.66 | 12,754.40 |
+| MoneyVis | Eighth step | 52 / 63 | 82.54% | 6,215.24 | 12,995.78 |
+| MoneyVis | Blended radius | 51 / 63 | 80.95% | 6,265.15 | 12,503.05 |
+
+Versus the eighth step, the blend moves coverage closer to 80 percent in both datasets. It increases mean width by 2.58% on Berka and 0.80% on MoneyVis, and improves the interval score by 1.86% and 3.79%, respectively. MoneyVis ties the current coverage with a 10.85% wider average interval and represents one account.
