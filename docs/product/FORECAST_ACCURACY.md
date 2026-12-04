@@ -408,3 +408,18 @@ The candidate uses its own settled hit/miss feedback with the same increments as
 | MoneyVis | Capped adaptive | 52 / 63 | 82.54% | 6,260.18 | 12,962.07 |
 
 Relative to the original adaptive rule, the capped variant narrows all three average intervals. Relative to the fixed eighth step, it widens them slightly and improves all three scores, but coverage is unchanged in ERIM and MoneyVis and farther from 80% in Berka. The production interval keeps the current rule.
+
+### Capped adaptive replay on the remaining three benchmarks
+
+The capped rule was replayed without retuning on the same eligible periods and point forecasts as the fixed eighth step and original adaptive rule. Run the existing coverage CLI with each dataset as documented above.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Complete Journey | Eighth step | 455 / 573 | 79.41% | 373.04 | 506.80 |
+| Complete Journey | Capped adaptive | 455 / 573 | 79.41% | 373.04 | 506.80 |
+| M5 | Eighth step | 2,313 / 3,010 | 76.84% | 13,255.60 | 20,239.20 |
+| M5 | Capped adaptive | 2,318 / 3,010 | 77.01% | 13,243.50 | 20,223.92 |
+| Online Retail II | Eighth step | 74 / 93 | 79.57% | 7,323.75 | 9,963.03 |
+| Online Retail II | Capped adaptive | 74 / 93 | 79.57% | 7,310.96 | 9,965.38 |
+
+The capped variant improves all three metrics only on M5, where it covers five additional periods. It ties all three aggregate metrics on the Complete Journey household panel. It ties coverage but marginally worsens the score on Online Retail II. Across all six public benchmarks the capped rule does not consistently improve coverage relative to the eighth step, and the strongest simultaneous gain in this replay is on aggregate retail rather than household data. The application retains the current interval rule.
