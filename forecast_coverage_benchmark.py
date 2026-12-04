@@ -57,6 +57,7 @@ def evaluate(monthly, *, berka_test_only=True):
             "Eighth step",
             "Shifted eighth step",
             "Relative error",
+            "Blended radius",
             "Adaptive",
             "Capped adaptive",
             "Quarter step",
@@ -128,11 +129,13 @@ def evaluate(monthly, *, berka_test_only=True):
                         if relative_radius is None or not scale
                         else scale * relative_radius
                     )
+                    blended_radius = eighth_radius + (scaled_radius - eighth_radius) / 8
                     for name, width_radius in (
                         ("Current", radius),
                         ("Eighth step", eighth_radius),
                         ("Shifted eighth step", eighth_radius),
                         ("Relative error", scaled_radius),
+                        ("Blended radius", blended_radius),
                         ("Adaptive", adaptive_radius),
                         ("Capped adaptive", capped_radius),
                         ("Quarter step", radius + (adjusted_radius - radius) / 4),
