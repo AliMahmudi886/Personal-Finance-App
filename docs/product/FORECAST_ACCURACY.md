@@ -498,3 +498,14 @@ The 7/8 fixed eighth-step and 1/8 spending-scaled weights were reused for both r
 | Online Retail II | Blended radius | 74 / 93 | 79.57% | 7,543.97 | 9,910.69 |
 
 Relative to the eighth step, the blend adds 14 covered periods in M5, with a 1.13% wider mean interval and a 0.40% higher score. Online Retail II ties the coverage count, with a 3.01% wider mean interval and a 0.53% lower score. Across all six previously used datasets, distance from 80% improves in five versus the eighth step and ties in one. Interval score improves in five and worsens in M5.
+
+### Household-level uncertainty for the fixed blend
+
+Run `python forecast_coverage_uncertainty.py erim PATH_TO_ERIM_ZIP` or `python forecast_coverage_uncertainty.py complete-journey PATH_TO_RELEASE_ZIP`. The paired percentile bootstrap draws eligible households with replacement 10,000 times (seed 2026), retaining all months for each sampled household and weighting periods equally. Values are blend minus fixed eighth step, with 95% bootstrap intervals.
+
+| Panel | Coverage difference (percentage points) | Mean width difference | Mean interval score difference |
+| --- | ---: | ---: | ---: |
+| ERIM | +0.352 [-0.049, +0.764] | +1.635 [+0.000, +3.488] | -7.798 [-10.719, -5.277] |
+| Complete Journey | +0.873 [-0.527, +2.418] | +8.812 [+3.538, +14.891] | -4.747 [-12.865, +2.973] |
+
+Coverage intervals include zero in both panels. The score interval excludes zero in ERIM only. This analysis uses previously evaluated panels and accounts for within-household dependence. Shared calendar shocks and method selection on these panels are outside the bootstrap.

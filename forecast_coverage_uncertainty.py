@@ -1,0 +1,62 @@
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+from erim_coverage_data import read_erim_weekly_spending
+from forecast_coverage_benchmark import evaluate
+from real_forecast_benchmark import read_complete_journey
+
+
+def paired_differences(monthly):
+    rows = []
+    for household, months in monthly.items():
+        _, tested, metrics = evaluate({household: months}, berka_test_only=False)
+        if tested:
+            blend = metrics["Blended radius"]
+            eighth = metrics["Eighth step"]
+            rows.append(
+                [
+                    tested,
+                    blend[0] - eighth[0],
+                    float(blend[3] - eighth[3]),
+                    float(blend[4] - eighth[4]),
+                ]
+            )
+    if not rows:
+        raise ValueError("No eligible household periods")
+    return np.array(rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Paired household bootstrap for the interval blend"
+    )
+    parser.add_argument("dataset", choices=("erim", "complete-journey"))
+    parser.add_argument("archive", type=Path)
+    args = parser.parse_args()
+    reader = (
+        read_erim_weekly_spending if args.dataset == "erim" else read_complete_journey
+    )
+    monthly, _ = reader(args.archive)
+    rows = paired_differences(monthly)
+    rng = np.random.default_rng(2026)
+    count = len(rows)
+    totals = rows[rng.integers(count, size=(10000, count))].sum(axis=1)
+    multipliers = np.array([100, 1, 1])
+    draws = totals[:, 1:] / totals[:, :1] * multipliers
+    estimates = rows[:, 1:].sum(axis=0) / rows[:, 0].sum() * multipliers
+    bounds = np.quantile(draws, (0.025, 0.975), axis=0)
+    print(f"{count} households, {int(rows[:, 0].sum())} periods")
+    for name, estimate, low, high in zip(
+        ("Coverage (percentage points)", "Width", "Interval score"),
+        estimates,
+        bounds[0],
+        bounds[1],
+        strict=True,
+    ):
+        print(f"{name}: {estimate:+.3f} [{low:+.3f}, {high:+.3f}]")
+
+
+if __name__ == "__main__":
+    main()
