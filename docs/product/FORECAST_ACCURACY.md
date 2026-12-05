@@ -483,3 +483,18 @@ The household blend weights were held fixed. All methods use the same point fore
 | MoneyVis | Blended radius | 51 / 63 | 80.95% | 6,265.15 | 12,503.05 |
 
 Versus the eighth step, the blend moves coverage closer to 80 percent in both datasets. It increases mean width by 2.58% on Berka and 0.80% on MoneyVis, and improves the interval score by 1.86% and 3.79%, respectively. MoneyVis ties the current coverage with a 10.85% wider average interval and represents one account.
+
+### Fixed blend on retail benchmarks
+
+The 7/8 fixed eighth-step and 1/8 spending-scaled weights were reused for both retail datasets, with paired forecasts and periods.
+
+| Dataset | Method | Inside / tested | Coverage | Mean width | Mean interval score |
+| --- | --- | ---: | ---: | ---: | ---: |
+| M5 | Current | 2,289 / 3,010 | 76.05% | 12,904.34 | 20,282.68 |
+| M5 | Eighth step | 2,313 / 3,010 | 76.84% | 13,255.60 | 20,239.20 |
+| M5 | Blended radius | 2,327 / 3,010 | 77.31% | 13,405.60 | 20,319.28 |
+| Online Retail II | Current | 73 / 93 | 78.49% | 7,129.15 | 9,984.52 |
+| Online Retail II | Eighth step | 74 / 93 | 79.57% | 7,323.75 | 9,963.03 |
+| Online Retail II | Blended radius | 74 / 93 | 79.57% | 7,543.97 | 9,910.69 |
+
+Relative to the eighth step, the blend adds 14 covered periods in M5, with a 1.13% wider mean interval and a 0.40% higher score. Online Retail II ties the coverage count, with a 3.01% wider mean interval and a 0.53% lower score. Across all six previously used datasets, distance from 80% improves in five versus the eighth step and ties in one. Interval score improves in five and worsens in M5.
