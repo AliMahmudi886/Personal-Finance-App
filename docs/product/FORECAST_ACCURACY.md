@@ -509,3 +509,15 @@ Run `python forecast_coverage_uncertainty.py erim PATH_TO_ERIM_ZIP` or `python f
 | Complete Journey | +0.873 [-0.527, +2.418] | +8.812 [+3.538, +14.891] | -4.747 [-12.865, +2.973] |
 
 Coverage intervals include zero in both panels. The score interval excludes zero in ERIM only. This analysis uses previously evaluated panels and accounts for within-household dependence. Shared calendar shocks and method selection on these panels are outside the bootstrap.
+
+### Account-level uncertainty on the Berka holdout
+
+Run `python forecast_coverage_uncertainty.py berka PATH_TO_TRANS_ASC` to replay the same Berka holdout used above. The paired bootstrap draws 1,379 eligible account-and-expense-series histories with replacement in each of 10,000 replicates and weights the 32,139 evaluated periods equally in the original sample.
+
+| Metric | Blend minus fixed eighth step | 95% bootstrap interval |
+| --- | ---: | ---: |
+| Coverage (percentage points) | +0.576 | [+0.421, +0.731] |
+| Mean interval width (CZK) | +796.820 | [+409.991, +1295.420] |
+| Mean interval score (CZK) | -937.579 | [-1304.737, -493.005] |
+
+Berka coverage moves from 78.98% to 79.55%, with a 2.58% wider mean interval and a 1.86% lower mean interval score. All three bootstrap intervals exclude zero. The test reuses the previously evaluated holdout. Resampling keeps the periods of each series together, and shared calendar shocks are outside the bootstrap. The blend remains benchmark-only.
