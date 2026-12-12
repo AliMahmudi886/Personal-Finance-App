@@ -533,3 +533,18 @@ Run `python forecast_coverage_uncertainty.py berka PATH_TO_TRANS_ASC --calendar-
 | 12 months | [+0.439, +0.706] | [+501.560, +1032.813] | [-1333.934, -547.930] |
 
 The point differences remain +0.576 percentage points, +796.820 CZK in width, and -937.579 CZK in interval score. All three block lengths retain the directions observed in the series bootstrap. The calendar analysis conditions on observed series, circular blocks can join the ends of the sample, and the 51-month span limits inference about long-lived shocks. These are sensitivity checks on the same holdout.
+
+### Calendar-block sensitivity on household panels
+
+The blend is compared with the fixed eighth step using the same paired calendar procedure as Berka. Differences are blend minus eighth step. Brackets show 95% resampling intervals, with width and score in each dataset's own units.
+
+| Panel | Months per block | Coverage difference (percentage points) | Mean width difference | Mean interval score difference |
+| --- | ---: | ---: | ---: | ---: |
+| ERIM | 3 | +0.352 [+0.128, +0.579] | +1.635 [+0.006, +3.287] | -7.798 [-12.000, -4.613] |
+| ERIM | 6 | +0.352 [+0.151, +0.569] | +1.635 [-0.099, +3.204] | -7.798 [-10.714, -5.000] |
+| ERIM | 12 | +0.352 [+0.202, +0.478] | +1.635 [+0.703, +2.552] | -7.798 [-10.414, -5.140] |
+| Complete Journey | 1 | +0.873 [+0.525, +1.562] | +8.812 [+5.861, +10.299] | -4.747 [-7.187, +0.093] |
+
+ERIM has 3,981 eligible periods across 519 households and 14 calendar months. Coverage improves and score falls at every block length, with a 0.62% increase in point-estimate width. The 12-month blocks are nearly as long as the panel, so their results are a sensitivity check on the observed period.
+
+Complete Journey has 573 eligible periods across 385 households but only two distinct eligible calendar months. The 3-, 6-, and 12-month blocks cannot be estimated. Single-month resampling is descriptive with two months. Coverage increased and width grew in both months, while score improved in one month and worsened slightly in the other. The pooled blend reaches 80.28% coverage versus 79.41%, with 2.36% wider intervals and 0.94% lower score. The panel is too short to establish calendar robustness.
