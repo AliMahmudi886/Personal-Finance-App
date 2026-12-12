@@ -48,7 +48,7 @@ def read_moneyvis(path):
     }, len(dates)
 
 
-def evaluate(monthly, *, berka_test_only=True):
+def evaluate(monthly, *, berka_test_only=True, observe=None):
     tested = accounts = 0
     results = {
         name: [0, 0, 0, 0, 0]
@@ -69,7 +69,9 @@ def evaluate(monthly, *, berka_test_only=True):
         if berka_test_only and account_partition(account) != "test":
             continue
         account_tested = 0
+        calendar = iter(sorted(months)) if observe is not None else None
         for run in contiguous_runs(months):
+            run_months = [next(calendar) for _ in run] if calendar is not None else None
             errors = {}
             relative_errors = {}
             adaptive_misses = {}
@@ -154,9 +156,17 @@ def evaluate(monthly, *, berka_test_only=True):
                         result[1] += actual < lower
                         result[2] += actual > upper
                         result[3] += 2 * width_radius
-                        result[4] += 2 * width_radius + 10 * max(
-                            lower - actual, actual - upper, 0
-                        )
+                        width = 2 * width_radius
+                        score = width + 10 * max(lower - actual, actual - upper, 0)
+                        result[4] += score
+                        if observe is not None:
+                            observe(
+                                run_months[target],
+                                name,
+                                lower <= actual <= upper,
+                                width,
+                                score,
+                            )
                 errors[target] = run[target] - estimate
                 if scale:
                     relative_errors[target] = abs(errors[target]) / scale

@@ -521,3 +521,15 @@ Run `python forecast_coverage_uncertainty.py berka PATH_TO_TRANS_ASC` to replay 
 | Mean interval score (CZK) | -937.579 | [-1304.737, -493.005] |
 
 Berka coverage moves from 78.98% to 79.55%, with a 2.58% wider mean interval and a 1.86% lower mean interval score. All three bootstrap intervals exclude zero. The test reuses the previously evaluated holdout. Resampling keeps the periods of each series together, and shared calendar shocks are outside the bootstrap. The blend remains benchmark-only.
+
+### Calendar-block sensitivity on the Berka holdout
+
+Run `python forecast_coverage_uncertainty.py berka PATH_TO_TRANS_ASC --calendar-block 3 6 12`. The replay includes 32,139 forecast periods from 1,379 series spanning 51 calendar months. Each of 10,000 circular moving-block replicates samples consecutive months and keeps all series in a sampled month together. Estimates weight eligible forecast periods equally. The table shows 95% bootstrap intervals for the blend minus the fixed eighth step.
+
+| Block length | Coverage difference (percentage points) | Mean width difference (CZK) | Mean interval score difference (CZK) |
+| --- | ---: | ---: | ---: |
+| 3 months | [+0.419, +0.749] | [+527.096, +1112.611] | [-1346.815, -475.438] |
+| 6 months | [+0.425, +0.726] | [+552.235, +1040.406] | [-1355.685, -523.393] |
+| 12 months | [+0.439, +0.706] | [+501.560, +1032.813] | [-1333.934, -547.930] |
+
+The point differences remain +0.576 percentage points, +796.820 CZK in width, and -937.579 CZK in interval score. All three block lengths retain the directions observed in the series bootstrap. The calendar analysis conditions on observed series, circular blocks can join the ends of the sample, and the 51-month span limits inference about long-lived shocks. These are sensitivity checks on the same holdout.
